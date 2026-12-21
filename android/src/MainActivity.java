@@ -362,13 +362,14 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void exportFile(String name,String data){
-            if(!unlocked||!name.matches("[A-Za-z0-9_-]+\\.(xlsx|ldo)"))return;
+            if(!unlocked||!name.matches("[A-Za-z0-9_-]+\\.(xlsx|ldo|csv)"))return;
             byte[] bytes=Base64.decode(data,Base64.DEFAULT);
             runOnUiThread(()->{
                 if(export!=null)return;
                 export=bytes;
                 Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(name.endsWith(".xlsx")?EXCEL:"application/octet-stream").putExtra(Intent.EXTRA_TITLE,name);
+                    .setType(name.endsWith(".xlsx")?EXCEL:name.endsWith(".csv")?"text/csv":"application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE,name);
                 try{startActivityForResult(save,SAVE);}
                 catch(ActivityNotFoundException e){export=null;toast("No document picker available.");}
             });

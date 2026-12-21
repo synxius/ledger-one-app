@@ -123,9 +123,11 @@ Object.assign(actions, {
         '<div class="notice">Name,Value,Date<br>Rainy day FD,25000,2026-01-31</div>' +
         button("pricesFile", icon("FolderOpen") + "Choose file", "pill") +
         button("pastePrices", "Paste table", "secondary") +
-        "<p>Matching happens on this phone. Review and select changes before saving.</p>",
+        button("balanceTemplate", icon("Download") + "Save CSV template", "secondary") +
+        "<p>Matching happens on this phone. The CSV template contains your holding names in plain text. Fill only the totals you want to update.</p>",
     ),
   pricesFile: () => readFile("prices"),
+  balanceTemplate: () => saveFile("Investment-balances.csv", enc.encode(balanceTemplate(db.assets))),
   pastePrices: () =>
     form(
       "Paste table",

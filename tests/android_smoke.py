@@ -81,19 +81,22 @@ def navigation():
     print("Back dismissed the picker, then the form, restored each tab and required a second press to exit.")
 
 
+def scroll_to_tools():
+    # On small displays the Tools rows can start below the fixed bottom navigation.
+    find("Your money")
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    adb("shell", "input", "swipe", str(width//2), str(height*3//4),
+        str(width//2), str(height//3), "550")
+
+
 def sms_delivery():
     """Exercise the normal permission prompts on an emulator, never a personal phone."""
     if adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
         return
     launch()
     find("More", tap=True)
-    try:
-        find("Transaction detection", tap=True, attempts=2)
-    except AssertionError:
-        width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
-        adb("shell", "input", "swipe", str(width//2), str(height*3//4),
-            str(width//2), str(height//3), "450")
-        find("Transaction detection", tap=True)
+    scroll_to_tools()
+    find("Transaction detection", tap=True)
     find("New bank SMS", tap=True)
     find("Continue", tap=True)
     for _ in range(3):
@@ -125,12 +128,13 @@ def reminders():
     adb("shell", "am", "force-stop", PACKAGE)
     launch()
     find("More", tap=True)
+    scroll_to_tools()
     find("Reminders", tap=True)
     find("Update transactions", tap=True)
     find("Save reminder", tap=True)
-    if find("Allow", "Your money") == "Allow":
+    if find("Allow", "Reminders") == "Allow":
         find("Allow", tap=True)
-    find("Your money")
+    find("Reminders")
     assert PACKAGE + ".DUE.activity" in adb("shell", "dumpsys", "alarm")
     find("Reminders", tap=True)
     find("Send test reminder", tap=True)

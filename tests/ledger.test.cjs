@@ -7,6 +7,16 @@ const path = require("node:path");
 const env = { crypto: webcrypto };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/model.js"), "utf8"), env);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/quotes.js"), "utf8"), env);
+test("CSV template names round trip and blanks leave saved totals alone", () => {
+  const holdings = [{ name: 'A, "fund"' }, { name: "Deposit" }];
+  const template = env.balanceTemplate(holdings);
+  const result = env.quotesFromFile(holdings, template.replace(",,", ",0,"));
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].amount, 0);
+  assert.equal(result.rejected.size, 0);
+  assert.throws(() => env.balanceTemplate([{ name: "=A1" }]));
+  assert.throws(() => env.balanceTemplate([{ name: "Cash" }, { name: " cash " }]));
+});
 test("AMFI scheme and ISIN matches use stored units and report date, ignoring other classes", () => {
   const report =
     "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date\r\nFund house\r\n111111;ABC;DEF;Example fund;Direct;Growth;7.5005;02-Jan-2026";

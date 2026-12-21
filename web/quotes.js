@@ -72,6 +72,19 @@ function quoteFields(line, sep) {
   }
   return quoted ? [] : [...fields, value.trim()];
 }
+function balanceTemplate(assets) {
+  const seen = new Set();
+  const lines = assets.map((a) => {
+    const name = String(a.name).trim();
+    const key = name.replace(/\s+/g, " ").toUpperCase();
+    if (seen.has(key)) throw Error("Give holdings distinct names before exporting the template.");
+    if (!name || /^[=+\-@＝＋－＠]|[\r\n\t]/.test(name))
+      throw Error("Use plain holding names without formula prefixes or line breaks.");
+    seen.add(key);
+    return '"' + name.replaceAll('"', '""') + '",,';
+  });
+  return "\uFEFFName,Value,Date\r\n" + lines.join("\r\n") + "\r\n";
+}
 function quotesFromFile(assets, text, today = iso()) {
   const lines = text.trim().split(/\r\n?|\n/);
   const header = lines.shift();
@@ -120,6 +133,7 @@ function quotesFromFile(assets, text, today = iso()) {
       missed++;
       continue;
     }
+    if (!amfi && !cells[value] && !cells[price]) continue;
     const keys = (amfi ? cells.slice(0, 3) : [cells[code]]).map(key).filter((k) => k && k !== "-");
     const targets = new Set(keys.map((k) => byCode.get(k)).filter((n) => n !== undefined));
     if (!amfi && !keys.length && cells[name] && byName.has(key(cells[name])))

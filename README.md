@@ -48,7 +48,7 @@ The direct Android APK declares Internet permission for this user-initiated vers
 
 Open **Invest → Update values**. Enter any number of new totals, set the valuation date and review the portfolio difference. Leave fields blank to keep saved values and dates. Deselect rows before saving if needed. Recording a valuation leaves your cost and transaction history intact.
 
-For **Import prices or balances**, choose a local UTF-8 file or paste a table with headers.
+For **Import prices or balances**, choose a local UTF-8 file or paste a table with headers. Use **Save CSV template** for a list of your current holdings. Fill in just the totals you want to update. The template is a plain text file containing holding names.
 
 - For a mutual fund, edit the holding once under **Units & price matching**. Enter its AMFI scheme code or ISIN and the units you own. Download the **Complete NAV Report** from [AMFI](https://www.amfiindia.com/net-asset-value/nav-download). Choose that text file in Ledger One. Check the matched plan, option, date and totals before saving. Update units after purchases, sales and reinvestments.
 - For any holding, use a CSV or tab-separated table with `Name` or `Code` and `Value` for the total in INR. Use `Price` instead to multiply by saved units. When both are present, Value takes priority. Codes take priority over names. Use the exact saved name when no code is supplied. Use `Date` in YYYY-MM-DD format or choose a date during review. A missing date does not prove a price is current.

@@ -140,6 +140,7 @@ function optionStyle(name, value) {
     return [glyph, tint, acct ? type + (acct.last4 ? " •••• " + acct.last4 : "") : ""];
   }
   if (name === "headline") return ["ChartPie", 2];
+  if (name === "day" || name === "mode") return ["Calendar", 2];
   if (name === "direction") return ["HandCoins", 0];
   if (value === "New category…") return ["Plus", 0];
   for (const [match, glyph, shade] of [

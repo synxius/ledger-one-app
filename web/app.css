@@ -1044,6 +1044,9 @@ body.ios main {
 .hero + .chip {
   margin-top: 14px;
 }
+.chip + [data-do="updateValues"] {
+  margin: 16px 0;
+}
 .section > .link:last-child {
   width: 100%;
   justify-content: flex-end;
