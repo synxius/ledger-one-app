@@ -2,6 +2,7 @@
 const android = !!window.Android,
   ios = !!window.webkit?.messageHandlers?.ledger;
 const playStore = android && !!Android.playStore?.();
+const fdroid = android && !!Android.fdroid?.();
 const enc = new TextEncoder(),
   dec = new TextDecoder();
 let importMode = "import",
@@ -47,6 +48,7 @@ function showUpdates(json) {
   sheet.querySelector("#checking").outerHTML = current + info + links;
 }
 actions.updates = () => {
+  if (fdroid) return notify("Check for updates in your F-Droid client.");
   if (playStore) {
     Android.project("play", "");
     return;
@@ -162,6 +164,7 @@ function previewImport(book, count, restoring = false) {
     lock: db.prefs.lock,
     lockMinutes: db.prefs.lockMinutes ?? 5,
     haptics: db.prefs.haptics !== false,
+    reminders: db.prefs.reminders || {},
     sms: db.prefs.sms,
     bank: db.prefs.bank,
     mail: db.prefs.mail,
@@ -204,7 +207,9 @@ $("#file").onchange = async (e) => {
     if (!f) return;
     if (f.size > 16 * 1024 * 1024) throw Error("Choose a file under 16 MB.");
     const data = new Uint8Array(await f.arrayBuffer());
-    if (importMode === "restore") {
+    if (importMode === "prices") {
+      reviewValues(quotesFromFile(db.assets, new TextDecoder("utf-8", { fatal: true }).decode(data)));
+    } else if (importMode === "restore") {
       form(
         "Open backup",
         field("pass", "Backup password", "", "password", true),
@@ -297,9 +302,11 @@ actions.privacyNotice = () => {
   const alerts = android
     ? "New bank SMS access lets the app inspect incoming SMS, including sensitive texts. Android notification access can reveal notifications from other apps. Ledger One filters enabled bank, payment and mail apps for transaction previews. It does this even when the app is closed. Matching text is queued in encrypted device storage until processed. The app retains extracted suggestions and the last match time. Leave these sources off to use sharing, paste or manual entry."
     : "Only message text you pass through Shortcuts or paste into the app is used for suggestions.";
-  const network = playStore
-    ? "This Play build has no Internet permission. Store and repository links open in other apps."
-    : "Only tapping Check for updates requests public release information from GitHub. GitHub can see connection details such as your IP address. No ledger or message data is sent. Links open in other apps.";
+  const network = fdroid
+    ? "This build has no Internet permission. Manage updates in F-Droid. The project link opens outside the app."
+    : playStore
+      ? "This Play build has no Internet permission. Store and repository links open in other apps."
+      : "Only tapping Check for updates requests public release information from GitHub. GitHub can see connection details such as your IP address. No ledger or message data is sent. Links open in other apps.";
   modal(
     "Privacy & permissions",
     "<h3>On your phone</h3><p>Ledger One App stores accounts, transactions, investments and settings on this device. There is no cloud account, advertising or analytics. Your device handles authentication. Ledger One never receives your biometric data or PIN.</p>" +
@@ -467,6 +474,7 @@ function checkPending() {
       Android.acknowledge(JSON.stringify(events.map((t) => t.id)));
     }
     if (Android.openInbox()) navigate("inbox");
+    openReminder(Android.openReminder?.());
     refreshDetection();
   }
 }

@@ -426,13 +426,14 @@ function invest() {
     header("Investments", "", circle("asset", "Plus", "Add investment", "em")) +
     `<p>Last recorded value</p><div class="value">${cash(stats.invested)}</div>` +
     button("investmentList", cash(stats.contributed) + " added • " + monthName(), "chip selected") +
+    (db.assets.length ? button("updateValues", icon("RefreshCw") + "Update values", "pill") : "") +
     (values.length
       ? '<div class="card"><h3>Allocation</h3>' +
         chart(values, stats.invested, "Total", "assets") +
         "</div>"
       : "") +
     heading("Holdings", "asset", "Add asset") +
-    "<p>Update values manually. Contributions are tracked separately until you update the holding.</p>" +
+    "<p>Tap a holding to edit units or codes. Contributions are tracked separately.</p>" +
     (db.assets
       .map((r) =>
         row(
@@ -551,6 +552,9 @@ function more() {
     heading("Tools") +
     '<div class="card">' +
     row("custom", "Settings2", "Customize dashboard", "Change the headline and arrange sections") +
+    (android || ios
+      ? row("reminders", "Bell", "Reminders", "Transactions and investment updates", "", 3)
+      : "") +
     row(
       "go:detection",
       "Inbox",
@@ -577,12 +581,14 @@ function more() {
     heading("About Ledger One") +
     '<div class="card">' +
     row("project:repo", "Link", "GitHub repository", "synxius/ledger-one-app", icon("ArrowUpRight"), 2) +
-    row(
-      "updates",
-      "RefreshCw",
-      playStore ? "Open Google Play" : "Check for updates",
-      (playStore ? "Play test build • " : "Contact GitHub now • ") + buildTag,
-    ) +
+    (fdroid
+      ? row("", "RefreshCw", "Updates via F-Droid", "Use your F-Droid client")
+      : row(
+          "updates",
+          "RefreshCw",
+          playStore ? "Open Google Play" : "Check for updates",
+          (playStore ? "Play test build • " : "Contact GitHub now • ") + buildTag,
+        )) +
     row(
       "licenses",
       "FileSpreadsheet",

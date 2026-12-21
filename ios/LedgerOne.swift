@@ -3,6 +3,7 @@ import WebKit
 import LocalAuthentication
 import AppIntents
 import UniformTypeIdentifiers
+import UserNotifications
 
 @main
 struct LedgerOneApp: App {
@@ -109,8 +110,93 @@ struct PhoneWebView: UIViewRepresentable {
 }
 
 @MainActor
-final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate {
+final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, UNUserNotificationCenterDelegate {
     static let shared = PhoneLedger()
+    private var reminderTarget: String?
+    private var reminderTasks: [String:Task<Void,Never>] = [:]
+    private override init() {
+        super.init()
+        UNUserNotificationCenter.current().delegate = self
+    }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let target = response.notification.request.content.userInfo["target"] as? String,
+              ["activity","invest"].contains(target) else { return }
+        await MainActor.run {
+            self.reminderTarget = target
+            self.flushAlerts()
+        }
+    }
+    private func reminder(_ key: String, _ command: String) {
+        guard ["activity","invest"].contains(key) else { return }
+        if command == "settings" {
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+            return
+        }
+        let taskID = command == "test" ? "test" : key
+        let previous = reminderTasks[taskID]
+        previous?.cancel()
+        reminderTasks[taskID] = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            let ids = (0...7).map { "ledger.\(key).\($0)" }
+            if command != "test" {
+                center.removePendingNotificationRequests(withIdentifiers: ids)
+                center.removeDeliveredNotifications(withIdentifiers: ids)
+                if command == "disable" { return }
+            }
+            do {
+                let allowed = try await center.requestAuthorization(options: [.alert,.sound])
+                guard !Task.isCancelled else { return }
+                guard allowed else {
+                    self.notice = "Notifications are off. Enable them in Settings and save your reminder again."
+                    return
+                }
+                let content = UNMutableNotificationContent()
+                content.title = "Ledger One App"
+                content.sound = .default
+                content.userInfo = ["target":key]
+                if command == "test" {
+                    content.body = "Test reminder. Tap to review your entries."
+                    try await center.add(UNNotificationRequest(identifier:"ledger.test",content:content,trigger:nil))
+                    return
+                }
+                let json = try self.read("ledger")
+                guard let record = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String:Any],
+                      let prefs = record["prefs"] as? [String:Any],
+                      let rules = prefs["reminders"] as? [String:[String:Any]],
+                      let rule = rules[key], rule["enabled"] as? Bool == true,
+                      let time = rule["time"] as? String, let mode = rule["mode"] as? String,
+                      let day = rule["day"] as? Int, (1...28).contains(day),
+                      let weekdays = rule["days"] as? [Int] else { throw CocoaError(.fileReadCorruptFile) }
+                let clock = time.split(separator:":").compactMap { Int($0) }
+                let days = mode == "weekly" ? weekdays.filter { (1...7).contains($0) } : [0]
+                guard clock.count == 2, !days.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+                content.body = key == "invest" ? "Time to update your investment values." : "Time to review your transactions."
+                for weekday in days {
+                    guard !Task.isCancelled else { return }
+                    var parts = DateComponents()
+                    parts.hour = clock[0]
+                    parts.minute = clock[1]
+                    if weekday > 0 { parts.weekday = weekday % 7 + 1 }
+                    if mode == "monthly" { parts.day = day }
+                    let trigger = UNCalendarNotificationTrigger(dateMatching:parts,repeats:true)
+                    try await center.add(UNNotificationRequest(identifier:ids[weekday],content:content,trigger:trigger))
+                }
+            } catch {
+                if command != "test" { center.removePendingNotificationRequests(withIdentifiers:ids) }
+                if !Task.isCancelled { self.notice = "Could not set the reminder. Check notification settings and try again." }
+            }
+        }
+    }
     @Published var tab = "home"
     @Published var dark = UITraitCollection.current.userInterfaceStyle == .dark
     @Published var locked = true
@@ -201,6 +287,10 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         } else { flushAlerts() }
     }
     func flushAlerts() {
+        if !locked, ready, let target = reminderTarget {
+            reminderTarget = nil
+            invoke("openReminder(target)", ["target":target])
+        }
         guard !locked, ready, !alerts.isEmpty else { return }
         let batch = alerts.map { ["text":$0,"source":"Shortcuts"] }
         alerts.removeAll()
@@ -254,6 +344,8 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         do {
             switch body["action"] as? String {
             case "tap": tap()
+            case "reminder":
+                reminder(body["key"] as? String ?? "", body["command"] as? String ?? "")
             case "lockNow": expire()
             case "checkUpdates":
                 Task { await self.checkUpdates() }

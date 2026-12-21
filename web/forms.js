@@ -248,6 +248,12 @@ function assetForm(id) {
       amountField("cost", "Invested amount (₹)", a.cost) +
       amountField("value", "Current value (₹)", a.value, true) +
       field("date", "Valuation date", a.date || iso(), "date", true) +
+      '<details class="txDetails" ' +
+      (a.units || a.code ? "open" : "") +
+      "><summary>Units & price matching</summary>" +
+      field("code", "Symbol, ISIN or AMFI scheme code", a.code) +
+      field("units", "Units held (grams for gold)", a.units, "money") +
+      "<p>Used for price imports. Update units when you buy or sell.</p></details>" +
       "<p>Update the market value here. Record a purchase through an Investment transaction to adjust your bank balance.</p>",
     "Save investment",
     (f) =>
@@ -258,6 +264,8 @@ function assetForm(id) {
           name: needed(f.name),
           cost: nonnegative(f.cost),
           value: nonnegative(f.value),
+          code: f.code.trim(),
+          units: holdingUnits(f.units),
           date: f.date,
         }),
       ),

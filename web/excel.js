@@ -147,13 +147,15 @@ function readWorkbook(bytes) {
   for (const r of rows("Investments")) {
     if (r.index < (own ? 2 : 11)) continue;
     if (r.A && r.B && r.D && (!own ? r.index <= 40 : true)) {
-      const type = r.B === "Stock" && /ETF|BEES|HDFCSML250/i.test(r.A) ? "ETF" : r.B;
+      const type = !own && r.B === "Stock" && /ETF|BEES|HDFCSML250/i.test(r.A) ? "ETF" : r.B;
       book.assets.push({
         id: uid(),
         name: r.A,
         type,
         cost: asMoney(r.C),
         value: asMoney(r.D),
+        code: own ? r.E || "" : "",
+        units: own ? holdingUnits(r.F) : "",
         date: asDate(r.G),
       });
     }
@@ -235,8 +237,16 @@ function makeWorkbook(book, transactions, includeNotes = true, includeTotals = t
   ]);
   if (full) {
     tables.set("Investments", [
-      ["Name", "Class", "Invested", "Value", "", "", "Last updated"],
-      ...book.assets.map((a) => [a.name, a.type, money(a.cost), money(a.value), "", "", a.date]),
+      ["Name", "Class", "Invested", "Value", "Code", "Units", "Last updated"],
+      ...book.assets.map((a) => [
+        a.name,
+        a.type,
+        money(a.cost),
+        money(a.value),
+        a.code || "",
+        a.units || "",
+        a.date,
+      ]),
     ]);
     tables.set("Loans", [
       ["ID", "Name", "Direction", "Original amount", "Date", "Due date"],

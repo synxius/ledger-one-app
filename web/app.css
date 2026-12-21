@@ -808,6 +808,65 @@ form button[type="submit"] {
 .actions > .secondary {
   margin-top: 0;
 }
+.quote {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 44%;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.quote input {
+  min-width: 0;
+  text-align: right;
+}
+.dockSave {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 6px 0 8px var(--panel);
+}
+.check span {
+  overflow-wrap: anywhere;
+}
+.weekGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.weekGrid label {
+  position: relative;
+  margin: 0;
+}
+.weekGrid span {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  border-radius: 18px;
+  background: var(--sub);
+  color: var(--soft);
+}
+.weekGrid input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+}
+.weekGrid input:checked + span {
+  background: var(--accent);
+  color: var(--on);
+}
+.weekGrid input:focus-visible + span {
+  outline: 2px solid var(--accent);
+}
+[hidden] {
+  display: none !important;
+}
 .txDetails summary {
   display: flex;
   list-style: none;

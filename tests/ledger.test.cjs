@@ -6,6 +6,67 @@ const { test } = require("node:test");
 const path = require("node:path");
 const env = { crypto: webcrypto };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/model.js"), "utf8"), env);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/quotes.js"), "utf8"), env);
+test("AMFI scheme and ISIN matches use stored units and report date, ignoring other classes", () => {
+  const report =
+    "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date\r\nFund house\r\n111111;ABC;DEF;Example fund;Direct;Growth;7.5005;02-Jan-2026";
+  for (const code of ["ABC", "DEF", "111111"]) {
+    const assets = [
+      { type: "Mutual Fund", code, units: "10" },
+      { type: "Stock", code },
+    ];
+    const r = env.quotesFromFile(assets, report, "2026-01-03");
+    assert.equal(r.rows.length, 1);
+    assert.equal(r.rows[0].amount, 7501);
+    assert.equal(r.rows[0].date, "2026-01-02");
+    assert.equal(r.rows[0].i, 0);
+    assert.equal(env.quotesFromFile(assets, report, "2026-01-01").rows.length, 0);
+  }
+});
+test("Import ignores ambiguous, missing, malformed and out-of-date valuations", () => {
+  const assets = [
+    { name: "Deposit, A", date: "2026-01-01" },
+    { name: "Cash", code: "X" },
+    { name: "Cash", code: "Y" },
+    { name: "Fund", code: "Z", units: "1.25" },
+  ];
+  const r = env.quotesFromFile(
+    assets,
+    'Name,Value,Date\n"Deposit, A","1,23,456.50",2026-02-01\nCash,500,\nOther,10,\nFund,100,2026-02-30',
+    "2026-03-01",
+  );
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].amount, 12345650);
+  assert.equal(r.missed, 2);
+  assert.equal(r.rejected.size, 1);
+  assert.equal(env.quotesFromFile(assets, "Code\tPrice\nZ\t20.0012").rows[0].amount, 2500);
+  for (const csv of [
+    "Name,Value\nFund,100\nFund,200",
+    "Name,Value\nFund,=1+2",
+    "Name,Value\nFund,-10",
+    "Code,Price\nX,100",
+    'Name,Value,Date\n"Deposit, A",56,2025-01-01',
+    "Code,Name,Value\nBAD,Fund,10",
+  ])
+    assert.equal(env.quotesFromFile(assets, csv).rows.length, 0);
+  assert.throws(() => env.quotesFromFile(assets, "Name,Cost\nCash,10"));
+  assert.throws(() => env.holdingValue("99999999999", "9999999999"));
+});
+test("Bulk save validates every update first and preserves cost, entries and untouched values", () => {
+  const book = env.newBook();
+  book.assets = [
+    { id: "a", value: 20, cost: 12, date: "2023-02-11" },
+    { id: "b", value: 50, cost: 32, date: "2023-02-11" },
+  ];
+  const good = { id: "a", i: 0, date: "2024-02-29", amount: 0 };
+  assert.throws(() => env.revalue(book, [good, { ...good, id: "b", i: 1, date: "2023-02-10" }]));
+  assert.equal(book.assets[0].value, 20);
+  env.revalue(book, [good]);
+  assert.equal(book.assets[0].value, 0);
+  assert.equal(book.assets[0].cost, 12);
+  assert.equal(book.assets[1].date, "2023-02-11");
+  assert.equal(book.tx.length, 0);
+});
 const { newBook, checkBook, parseAlert, suggest, summarize, paisa } = env;
 test("Kotak and ICICI debit notices prioritize the recipient and match the account", () => {
   const book = newBook();

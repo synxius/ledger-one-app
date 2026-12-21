@@ -119,11 +119,32 @@ def sms_delivery():
     print("Kotak and ICICI synthetic SMS arrived in the review inbox through Android.")
 
 
+def reminders():
+    if adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        return
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    find("More", tap=True)
+    find("Reminders", tap=True)
+    find("Update transactions", tap=True)
+    find("Save reminder", tap=True)
+    if find("Allow", "Your money") == "Allow":
+        find("Allow", tap=True)
+    find("Your money")
+    assert PACKAGE + ".DUE.activity" in adb("shell", "dumpsys", "alarm")
+    find("Reminders", tap=True)
+    find("Send test reminder", tap=True)
+    time.sleep(2)
+    assert "local_reminders" in adb("shell", "dumpsys", "notification", "--noredact").split("Ranking Config")[0]
+    print("Local reminder scheduled and test notification posted.")
+    adb("shell", "am", "force-stop", PACKAGE)
+
+
 def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
     dest = "/sdcard/Download/" + SAMPLE
-    print(adb("install", "-r", "build/Ledger-One-App-0.1.2.apk"))
+    print(adb("install", "-r", "build/Ledger-One-App-0.1.3.apk"))
     # sys.boot_completed can be set before shared storage has finished mounting.
     for attempt in range(15):
         try:
@@ -161,6 +182,7 @@ def main():
     find("9,800")
     print("Reviewed payment was recorded once and persisted.")
     navigation()
+    reminders()
     sms_delivery()
 
 

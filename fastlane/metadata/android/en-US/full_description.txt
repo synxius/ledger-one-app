@@ -1,0 +1,11 @@
+Keep a personal ledger on your phone without an account or cloud service.
+
+• Log spending, income, transfers, reimbursements and card payments.
+• Customize the dashboard and review budgets, loans and investment values.
+• Enter balances together or match saved holdings with local CSV and mutual fund NAV files.
+• Choose when to get reminders to review transactions or update investments.
+• Import supported Excel trackers, export filtered workbooks and make encrypted backups.
+
+This edition has no Internet permission. SMS and notification access are optional and can expose sensitive text to the app. You can leave both off and enter payments manually. Review every match before relying on your totals.
+
+This is an early test version. Keep separate copies of important records.

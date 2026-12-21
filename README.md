@@ -13,7 +13,7 @@ An offline personal finance tracker for India. Keep one INR ledger on your phone
 
 *The screens above use fictional data. New installations start empty.*
 
-The current 0.1.2 source is a test build. Public releases may be older. This project has no Google Play approval or public Play listing at this stage. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
+The current 0.1.3 source is a test build. Public releases may be older. This project has no Google Play approval or public Play listing at this stage. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
 
 ## Try the Android alpha
 
@@ -41,8 +41,28 @@ The direct Android APK declares Internet permission for this user-initiated vers
 - Bank accounts, cash, wallets, cards, issuer limits and personal spending caps.
 - Income, expenses, transfers, refunds, reimbursements, expected receipts, investments and balance adjustments. Search and filter by dates, account, type and category.
 - Category budgets, cash flow, spending breakdowns and estimated net worth. The estimate includes expected refunds, money lent less money owed, and the latest entered holding values.
-- Stocks, mutual funds, ETFs, EPFO, PPF, NPS, fixed deposits and gold. Update values and dates manually. Contributions and holding valuations are separate. This build makes no market-data requests.
+- Stocks, mutual funds, ETFs, EPFO, PPF, NPS, fixed deposits and gold. Contributions and holding valuations are separate. This build makes no market-data requests.
 - Money lent and borrowed, due dates and partial repayments.
+
+## Investment updates
+
+Open **Invest → Update values**. Enter any number of new totals, set the valuation date and review the portfolio difference. Leave fields blank to keep saved values and dates. Deselect rows before saving if needed. Recording a valuation leaves your cost and transaction history intact.
+
+For **Import prices or balances**, choose a local UTF-8 file or paste a table with headers.
+
+- For a mutual fund, edit the holding once under **Units & price matching**. Enter its AMFI scheme code or ISIN and the units you own. Download the **Complete NAV Report** from [AMFI](https://www.amfiindia.com/net-asset-value/nav-download). Choose that text file in Ledger One. Check the matched plan, option, date and totals before saving. Update units after purchases, sales and reinvestments.
+- For any holding, use a CSV or tab-separated table with `Name` or `Code` and `Value` for the total in INR. Use `Price` instead to multiply by saved units. When both are present, Value takes priority. Codes take priority over names. Use the exact saved name when no code is supplied. Use `Date` in YYYY-MM-DD format or choose a date during review. A missing date does not prove a price is current.
+- Only existing holdings are eligible. Ambiguous, invalid and older dated rows are skipped or flagged. Unit prices and quantities support up to eight decimals. Totals are rounded to paise. Ledger One does not fetch live prices, calculate accrued interest, or sign in to a broker.
+
+```csv
+Name,Value,Date
+Example deposit,25000,2026-01-31
+Example pension,41250.50,2026-01-31
+```
+
+## Reminders
+
+Use **More → Reminders** to create independent schedules for transactions and investments. Each can run daily, on selected weekdays or monthly on days 1 through 28. Choose a local time and save. Grant permission to show notifications, then try **Send test reminder**. These reminders work with message detection off. Tap an alert to open Activity or Invest. Reopen the app after force stopping it. Android may delay alarms to save battery. If reminders are blocked, enable notifications and save the schedule again.
 
 ## Import and export
 
@@ -84,7 +104,13 @@ sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 python3 android/build.py
 ```
 
-The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.2.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.3.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+
+### F-Droid preparation
+
+Run `python3 android/build.py --fdroid` with the SDK and Java settings above. This compiles `build/ledger-one-fdroid-unsigned.apk` without signing keys, Internet permission or the GitHub update client. It is an input for packaging, not an installable release. The app identifier is `app.ledgerone.mobile`. Listing text and example screens are under `fastlane/metadata/android/en-US`. See the [F-Droid submission guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/) for how to submit a tagged version. The project has no F-Droid listing yet.
+
+The local Excel reader uses the readable browser implementation of [fflate 0.8.2](https://github.com/101arrowz/fflate/tree/v0.8.2) from the npm distribution, wrapped for browsers and Node tests. The app bundles the Lucide icon paths it uses. See `licenses/` for attribution.
 
 ### Google Play test builds
 

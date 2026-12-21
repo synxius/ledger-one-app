@@ -21,7 +21,9 @@ import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String HOME="https://ledger.invalid/index.html";
-    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44;
+    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44,REMINDER=45;
+    private volatile String reminderTarget="";
+    private boolean testRequested;
     private static final String EXCEL="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final int AUTH=BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private WebView web;
@@ -62,6 +64,7 @@ public final class MainActivity extends Activity {
         });
         root.requestApplyInsets();
         store=new Store(this);
+        Reminders.restore(this,true);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(false);
@@ -103,6 +106,8 @@ public final class MainActivity extends Activity {
         process(getIntent());
     }
     private void process(Intent intent){
+        for(String key:new String[]{"activity","invest"})
+            if((Reminders.OPEN+key).equals(intent.getAction()))reminderTarget=key;
         review="review".equals(intent.getAction());
         if(Intent.ACTION_SEND.equals(intent.getAction())){
             CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -224,8 +229,14 @@ public final class MainActivity extends Activity {
             catch(ActivityNotFoundException e){toast("Notification access is unavailable on this device.");}
         }
     }
+    private void finishReminder(){
+        if(!Reminders.available(this))toast("Reminders blocked. Check notification settings for Ledger One.");
+        else if(testRequested)Reminders.post(this,"activity",true);
+        testRequested=false;
+    }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(code,permissions,grants);
+        if(code==REMINDER)finishReminder();
         if(code==NOTIFY)requestSource(permission);
         if(code==SMS||code==NOTIFY)script("refreshDetection()");
     }
@@ -249,7 +260,32 @@ public final class MainActivity extends Activity {
         }
     }
     private class Bridge {
+        @JavascriptInterface public String openReminder(){
+            String target=reminderTarget;
+            reminderTarget="";
+            return target;
+        }
+        @JavascriptInterface public void reminder(String key,String command){
+            runOnUiThread(()->{
+                if(!unlocked)return;
+                if("settings".equals(command)){
+                    try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
+                    catch(ActivityNotFoundException e){requestSource("app");}
+                    return;
+                }
+                testRequested="test".equals(command);
+                if(!testRequested&&!Reminders.schedule(MainActivity.this,key,false,false)){
+                    toast("Could not schedule reminder. Check your settings and try again.");return;
+                }
+                if("disable".equals(command))return;
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},REMINDER);
+                else finishReminder();
+            });
+        }
         @JavascriptInterface public boolean playStore(){return Updates.PLAY;}
+        @JavascriptInterface public boolean fdroid(){return Updates.FDROID;}
         @JavascriptInterface public void tap(){
             runOnUiThread(()->{
                 if(resumed&&unlocked&&!isDestroyed())
