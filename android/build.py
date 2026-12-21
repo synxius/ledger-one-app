@@ -22,8 +22,8 @@ out.mkdir(exist_ok=True)
 keyfile = Path(os.environ.get("LEDGER_TEST_KEY", out / "preview.p12")).resolve()
 exe = ".exe" if os.name == "nt" else ""
 java_bin = java / "bin" / ("java" + exe)
-def run(*args):
-    subprocess.run([str(x) for x in args], check=True)
+def run(*args, cwd=None):
+    subprocess.run([str(x) for x in args], check=True, cwd=cwd)
 
 def play_bundle(tmp, linked):
     """Build a base module in protobuf format. The preview signature is for Internal App Sharing only."""
@@ -66,7 +66,8 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
         manifest = tmp / "AndroidManifest.xml"
         xml.write(manifest, encoding="utf-8", xml_declaration=True)
         sources = [s for s in sources if s.name != "Updates.java"] + [root / "android/play/Updates.java"]
-    run(tools / ("aapt2" + exe), "compile", "--dir", root / "android/res", "-o", tmp / "res.zip")
+    # Resource source paths are embedded in the bundle. Never include the local user's home path.
+    run((tools / ("aapt2" + exe)).resolve(), "compile", "--dir", "android/res", "-o", tmp / "res.zip", cwd=root)
     run(tools / ("aapt2" + exe), "link", *(["--proto-format"] if options.play else []),
         "-I", platform, "--manifest", manifest,
         "-A", root / "web", "-o", tmp / "app.apk", tmp / "res.zip")
