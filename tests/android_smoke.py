@@ -47,10 +47,19 @@ def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
     dest = "/sdcard/Download/" + SAMPLE
-    adb("push", str(sample), dest)
+    print(adb("install", "-r", str(next(Path("build").glob("*.apk")))))
+    # sys.boot_completed can be set before shared storage has finished mounting.
+    for attempt in range(15):
+        try:
+            adb("shell", "test", "-d", "/sdcard/Download")
+            adb("push", str(sample), dest)
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 14:
+                raise
+            time.sleep(2)
     adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
         "-d", "file://" + dest)
-    print(adb("install", "-r", str(next(Path("build").glob("*.apk")))))
     launch()
     find("Import from Excel", tap=True, attempts=8)
     chosen = find(SAMPLE, "Show roots", "Show navigation drawer", "Downloads", tap=True)
