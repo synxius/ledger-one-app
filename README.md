@@ -1,0 +1,81 @@
+# Ledger One App
+
+[![Mobile checks](https://github.com/synxius/ledger-one-app/actions/workflows/build.yml/badge.svg)](https://github.com/synxius/ledger-one-app/actions/workflows/build.yml) · [Android releases](https://github.com/synxius/ledger-one-app/releases) · [Apache 2.0](LICENSE)
+
+An offline personal finance tracker for India. Keep one INR ledger on your phone, see where your money goes, and review possible payments before they become records. No sign-in, server, tracking SDK or advertising.
+
+<p>
+  <img src="docs/dashboard.png" width="24%" alt="Monthly spending and recent purchases">
+  <img src="docs/review.png" width="24%" alt="Review, edit or ignore a payment suggestion">
+  <img src="docs/investments.png" width="24%" alt="Portfolio chart and holding values">
+  <img src="docs/layout.png" width="24%" alt="Select a main figure and rearrange sections">
+</p>
+
+*The screens above use fictional data. New installations start empty.*
+
+## Try the Android alpha
+
+1. Download the signed test APK from [Releases](https://github.com/synxius/ledger-one-app/releases). Use Android 11 or newer with an up-to-date Android System WebView. Keep a separate copy of your financial records while testing.
+2. Tap **Start with an account** or **Import from Excel**. For an existing credit card balance enter the outstanding amount as a negative opening balance. An optional four-digit suffix helps match future alerts.
+3. Use **+** to log a purchase. Record a card bill as a transfer from your bank to the card to avoid counting the purchase twice.
+4. Tap the sliders on the home card. Pick a main figure, toggle sections, move them with the arrows, then tap **Save layout**.
+5. Try **More → Transaction detection → Try a sample payment**. You can ignore the suggestion. This works without any message permissions.
+6. Under **More → Privacy & backups**, create a password-protected `.ldo` file before uninstalling or changing builds. Keep your password separately. The app has no password recovery service.
+
+## What you can track
+
+- Bank accounts, cash, wallets, cards, issuer limits and personal spending caps.
+- Income, expenses, transfers, refunds, reimbursements, expected receipts, investments and balance adjustments. Search and filter by dates, account, type and category.
+- Category budgets, cash flow, spending breakdowns and estimated net worth. The estimate includes expected refunds, money lent less money owed, and the latest entered holding values.
+- Stocks, mutual funds, ETFs, EPFO, PPF, NPS, fixed deposits and gold. Update values and dates manually. Contributions and holding valuations are separate. This build makes no market-data requests.
+- Money lent and borrowed, due dates and partial repayments.
+
+## Import and export
+
+**Import from Excel** accepts the supported Personal Finance Tracker layout or a Ledger One `.xlsx` workbook. It reads stored values from named sheets, including Transactions, Accounts and Investments. It never runs formulas or macros. It groups matching reimbursable and personal portions of a purchase. Save the source workbook with calculated values before import. Bank statement formats and arbitrary column layouts are unsupported.
+
+**Review the preview and balances.** Confirming a second import replaces your existing ledger. There is no merge. Input files are limited to 16 MB. Verify credit limits, optional account suffixes, pending claims and valuation dates after importing.
+
+**More → Export to Excel** saves an unencrypted workbook. Set an inclusive date range or filter by account, type, category or search text. Notes and references are optional. Filtered reports omit unrelated account details, opening balances, loans and holdings. Use an encrypted backup for a complete restore, including settings. Keep the destination local if you want to avoid cloud storage.
+
+## Alerts and privacy
+
+- Detection is opt-in. Android can process new SMS and eligible bank, payment or mail notification previews. It does not log in to email or read historic inboxes. Notification access is broad. Enable it only if you are comfortable with that permission. Availability varies by device, installer and notification settings. You can also paste an alert or share text to the app.
+- Android queues matching message snippets locally until processed when the app opens or resumes. The review inbox holds extracted suggestions. Amounts, merchant names, dates and categories may be wrong. The proposed date is the day the alert was received. Check matches against your account.
+- **Always ask** is the default. Optional auto-logging is limited to recognized expenses from enabled SMS or payment notifications with a prior merchant match, a unique account suffix, a reference and no detected duplicate. Sender identity is not verified. Keep review enabled when testing. Shared text and email previews require review.
+- iOS supports pasted text and the **Review a payment alert** Shortcuts action. No background mailbox or SMS access is required.
+- Android uses a Keystore-backed AES-GCM key for local files and requests no Internet permission. iOS uses complete file protection. Device authentication is optional. A single local recovery copy can be updated on the first save each day. Clearing storage or uninstalling can remove all local data. Portable backups use PBKDF2-SHA256 and AES-GCM.
+- This is experimental software. Verify your balances. Use fictional examples in issues and pull requests and keep financial records, alert contents, passwords and signing keys private.
+
+## Build and test
+
+The shared HTML, CSS and JavaScript interface is packaged in the mobile apps. Money uses integer paise. The Android Java host supplies device storage, file pickers and alert handling. The UI uses Material 3 Expressive styling. A SwiftUI host supplies native iOS navigation with Liquid Glass on iOS 26 and a material fallback on older releases.
+
+### Android
+
+Install Python 3, JDK 17 and Android SDK command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. With SDK tools on your path, run these commands from the repository root.
+
+```sh
+sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+python3 android/build.py
+```
+
+The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.0.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+
+### iOS
+
+Use macOS with Xcode 26 and XcodeGen. Deployment starts at iOS 17. The simulator build is unsigned. Physical installation requires your signing team and a suitable bundle identifier.
+
+```sh
+cd ios
+xcodegen generate
+xcodebuild -project LedgerOne.xcodeproj -scheme LedgerOne -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
+```
+
+### Checks
+
+Run `node --test tests/ledger.test.cjs` with Node.js 22 or newer. GitHub Actions also builds both platforms and exercises the Android app on a disposable emulator. The generated test workbook contains fictional values. See [the workflow](.github/workflows/build.yml).
+
+## License
+
+[Apache License 2.0](LICENSE). Bundled code and icons retain their respective licenses for [fflate](licenses/fflate.txt) and [Lucide](licenses/lucide.txt).

@@ -64,6 +64,17 @@ def main():
     launch()
     find("9,850")
     print("Excel file picker, calculation, save and relaunch verified.")
+    # Android text sharing follows the same on-device queue as new payment alerts.
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.SEND",
+        "-t", "text/plain", "--es", "android.intent.extra.TEXT",
+        "'INR 50 paid at Test Bakery via UPI from A/c XX1234'",
+        "-n", PACKAGE + "/.MainActivity")
+    find("Test Bakery", tap=True)
+    find("Log payment", tap=True)
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    find("9,800")
+    print("Reviewed payment was recorded once and persisted.")
 
 
 if __name__ == "__main__":

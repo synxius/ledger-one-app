@@ -569,6 +569,7 @@ function more() {
     row("export", "Download", "Export to Excel", "Select dates, accounts and categories") +
     row("go:privacy", "Lock", "Privacy & backups", "Local copies, app lock and recovery", "", 2) +
     row("theme", "Moon", "Appearance", db.prefs.theme, "", 3) +
+    row("licenses", "FileSpreadsheet", "Open-source licenses", "Apache 2.0 and third-party notices") +
     "</div><small>Ledger One App 0.1.0 • Offline preview</small>"
   );
 }
