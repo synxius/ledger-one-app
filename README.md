@@ -13,6 +13,8 @@ An offline personal finance tracker for India. Keep one INR ledger on your phone
 
 *The screens above use fictional data. New installations start empty.*
 
+The current 0.1.2 source is a test build. Public releases may be older. This project has no Google Play approval or public Play listing at this stage. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
+
 ## Try the Android alpha
 
 1. Download the signed test APK from [Releases](https://github.com/synxius/ledger-one-app/releases). Use Android 11 or newer with an up-to-date Android System WebView. Keep a separate copy of your financial records while testing.
@@ -24,11 +26,15 @@ An offline personal finance tracker for India. Keep one INR ledger on your phone
 
 ## Navigation and updates
 
+Under **More → Haptic feedback**, enable or disable light feedback on control presses. The device must support haptics and have touch feedback enabled. Keyboard feedback is controlled by the operating system.
+
+Turn on **More → Privacy & backups → App lock**. **Lock after** defaults to five minutes away and can be set to immediately, 1, 2, 5, 10 or 15 minutes. Anyone holding the unlocked phone can open the app during that interval. Use **Lock now** before handing over a device. Android ends the session on screen off, iOS when protected data becomes unavailable, and both on process restart. The timer runs locally in memory.
+
 On Android, Back dismisses the current picker and then the form. Use Back again to return to previously visited screens, including your last filters and scroll position. At Home, press Back twice within 2.5 seconds to close. Tap Home to return there directly. Search for accounts by name or last four digits and search for categories by name.
 
 **More → Check for updates** makes a manual request to GitHub for published releases, including alpha versions. If a newer Android release is available, **Download update** opens the APK in your browser. Open the download and choose **Update**. If Android requests an uninstall, stop and check that you have a backup and the correct signing key. The first alpha requires a one-time download from [Releases](https://github.com/synxius/ledger-one-app/releases).
 
-The Android build now declares Internet permission for this user-initiated version check. The check sends a fixed GitHub API request with no financial data, account details or message content. GitHub can see normal connection information such as your IP address. The ledger interface blocks network loading, works offline and makes no background update checks. Repository, release notes and APK links open outside the ledger.
+The direct Android APK declares Internet permission for this user-initiated version check. The check sends a fixed GitHub API request with no financial data, account details or message content. GitHub can see normal connection information such as your IP address. The ledger interface blocks network loading, works offline and makes no background update checks. Repository, release notes and APK links open outside the ledger. The Play build uses Google Play for updates and omits Internet permission.
 
 ## What you can track
 
@@ -78,7 +84,11 @@ sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 python3 android/build.py
 ```
 
-The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.1.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.2.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+
+### Google Play test builds
+
+Set `BUNDLETOOL_JAR` to the verified [bundletool 1.18.3](https://github.com/google/bundletool/releases/tag/1.18.3) JAR and run `python3 android/build.py --play`. This builds a separate Play variant. The self-signed `internal-sharing.aab` output is only for [Internal App Sharing](https://support.google.com/googleplay/android-developer/answer/9844679). Use your own managed upload key with the unsigned bundle before requesting a Play Console track release. The workflow validates packages without uploading or publishing them. See the [privacy notice](PRIVACY.md) and verify current [SMS permission requirements](https://support.google.com/googleplay/android-developer/answer/10208820) before testing or distribution.
 
 ### iOS
 

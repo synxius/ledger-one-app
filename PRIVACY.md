@@ -1,0 +1,30 @@
+# Ledger One App privacy notice
+
+This notice covers the 0.1.2 test builds maintained by the [Ledger One App project](https://github.com/synxius/ledger-one-app). The app is a personal ledger. It does not operate bank accounts, send payments, provide loans or execute trades.
+
+## Your records
+
+The app keeps your accounts, transaction descriptions, budgets, loans, investment values, settings, suggestions and imported data on your device. The project operates no account or cloud sync service. The app includes no advertising or analytics SDK. The Android version encrypts local ledger files using a key managed by Android Keystore. iOS uses device file protection. Device authentication returns a result to the app. The app never receives your biometric template, device PIN or password.
+
+## Optional payment suggestions
+
+You can use the ledger without granting message or notification access. You can share text to the Android app, use iOS Shortcuts or paste an individual alert.
+
+- **New bank SMS** allows Android to deliver incoming SMS to the app. This can include sensitive and unrelated messages. Local filters look for transaction wording and amounts. The app does not read your SMS history or send SMS.
+- **Bank and payment apps** and **Email previews** rely on Android notification access, which can expose sensitive notification contents. The app checks supported source apps and the text made available in notifications. It does not connect to your inbox or sign in to email.
+- Detection can run in the background. Matching snippets of up to 1,600 characters are stored in an encrypted queue until processed on opening or resuming the app. The app retains the last matching time by source and parsed details such as amount, merchant, reference and account suffix. Rules can make mistakes. Suggestions are reviewed by default. Optional logging of recognized expenses is limited to supported SMS and payment notifications. Email preview suggestions still require review.
+- Turn off a source under **More → Transaction detection** and revoke the corresponding permission in Android settings. Previously queued or saved data may remain. Keep system security protections enabled.
+
+## Connections and files
+
+The Play build omits Internet permission. The direct Android APK and iOS test app contact GitHub when you tap **Check for updates**. That request carries no ledger records or message contents. GitHub receives ordinary network information, including your IP address. External links open in another app. Its privacy policy applies there.
+
+Excel exports are readable files. Portable backups are encrypted using your password. File destinations are chosen by you. Storage providers can sync selected files outside your device. The project has no copy of your password or backup.
+
+## Retention and removal
+
+Saved entries persist until you change, delete or replace them or remove app data. A local recovery copy may retain earlier entries until the next snapshot. You can clear the app's storage or uninstall it to remove local app data. Save a backup first if needed. Delete copies and exports from any storage locations you selected separately.
+
+## Contact
+
+For general privacy questions, contact the maintainers through the [project issue tracker](https://github.com/synxius/ledger-one-app/issues). The tracker is public. Do not post account details, screenshots of financial information, real alerts, verification codes or backup files.

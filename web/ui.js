@@ -5,6 +5,24 @@ const layers = [];
 const chooser = $("#chooser");
 let exitUntil = 0;
 const exitMessage = "Press Back again to close Ledger One";
+// A completed press includes keyboard and accessibility activation, but not scrolling.
+// Labels forward a single click to their associated input.
+document.addEventListener(
+  "click",
+  (e) => {
+    if (
+      !e.isTrusted ||
+      db.prefs.haptics === false ||
+      !e.target.closest(
+        "button:not(:disabled), input:not([type=file]):not(:disabled), textarea, summary, a[href]",
+      )
+    )
+      return;
+    if (window.Android) Android.tap();
+    else if (window.webkit?.messageHandlers?.ledger) iosSend("tap");
+  },
+  true,
+);
 
 function cancelExit() {
   exitUntil = 0;

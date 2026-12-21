@@ -563,11 +563,26 @@ function more() {
     row("export", "Download", "Export to Excel", "Select dates, accounts and categories") +
     row("go:privacy", "Lock", "Privacy & backups", "Local copies, app lock and recovery", "", 2) +
     row("theme", "Moon", "Appearance", db.prefs.theme, "", 3) +
+    (android || ios
+      ? row(
+          "haptics",
+          "Smartphone",
+          "Haptic feedback",
+          "Light taps on controls",
+          db.prefs.haptics === false ? "Off" : "On",
+          4,
+        )
+      : "") +
     "</div>" +
     heading("About Ledger One") +
     '<div class="card">' +
     row("project:repo", "Link", "GitHub repository", "synxius/ledger-one-app", icon("ArrowUpRight"), 2) +
-    row("updates", "RefreshCw", "Check for updates", "Contact GitHub now • " + buildTag) +
+    row(
+      "updates",
+      "RefreshCw",
+      playStore ? "Open Google Play" : "Check for updates",
+      (playStore ? "Play test build • " : "Contact GitHub now • ") + buildTag,
+    ) +
     row(
       "licenses",
       "FileSpreadsheet",

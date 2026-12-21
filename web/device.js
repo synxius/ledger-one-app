@@ -1,6 +1,7 @@
 "use strict";
 const android = !!window.Android,
   ios = !!window.webkit?.messageHandlers?.ledger;
+const playStore = android && !!Android.playStore?.();
 const enc = new TextEncoder(),
   dec = new TextDecoder();
 let importMode = "import",
@@ -46,6 +47,10 @@ function showUpdates(json) {
   sheet.querySelector("#checking").outerHTML = current + info + links;
 }
 actions.updates = () => {
+  if (playStore) {
+    Android.project("play", "");
+    return;
+  }
   modal(
     "Checking for updates",
     '<div id="checking" role="status"><p>Checking public GitHub releases. No ledger data is sent.</p></div>',
@@ -155,6 +160,8 @@ function previewImport(book, count, restoring = false) {
   book.prefs = {
     ...book.prefs,
     lock: db.prefs.lock,
+    lockMinutes: db.prefs.lockMinutes ?? 5,
+    haptics: db.prefs.haptics !== false,
     sms: db.prefs.sms,
     bank: db.prefs.bank,
     mail: db.prefs.mail,
@@ -216,6 +223,17 @@ $("#file").onchange = async (e) => {
     fail(error);
   }
 };
+const lockTimes = [
+  [0, "Immediately"],
+  [1, "1 minute"],
+  [2, "2 minutes"],
+  [5, "5 minutes"],
+  [10, "10 minutes"],
+  [15, "15 minutes"],
+];
+function lockDelay() {
+  return lockTimes.find(([n]) => n === (db.prefs.lockMinutes ?? 5)) || lockTimes[0];
+}
 function privacy() {
   return (
     header("Privacy & backups", "go:more") +
@@ -229,8 +247,27 @@ function privacy() {
           db.prefs.lock ? "On" : "Off",
         )
       : "") +
+    ((android || ios) && db.prefs.lock
+      ? row("lockDelay", "Clock", "Lock after", "Time away from Ledger One", lockDelay()[1], 4) +
+        row("lockNow", "Lock", "Lock now", "Require authentication next time", "", 3)
+      : "") +
     row("hide", "EyeOff", "Hide amounts", "Mask dashboard values", hide ? "On" : "Off", 2) +
+    row(
+      "privacyNotice",
+      "ShieldCheck",
+      "Privacy & permissions",
+      "How Ledger One uses your data",
+      "",
+      0,
+    ) +
     "</div>" +
+    ((android || ios) && db.prefs.lock
+      ? "<p>" +
+        (android
+          ? "Turning off the screen ends the grace period."
+          : "The grace period ends when iOS locks protected data.") +
+        " Restarting the app process always requires authentication.</p>"
+      : "") +
     heading("Encrypted backups") +
     '<div class="card">' +
     (android || ios
@@ -256,6 +293,27 @@ function privacy() {
     "</div><p>Local recovery copies are lost if you uninstall the app or lose your phone. Keep an encrypted file on a separate drive.</p>"
   );
 }
+actions.privacyNotice = () => {
+  const alerts = android
+    ? "New bank SMS access lets the app inspect incoming SMS, including sensitive texts. Android notification access can reveal notifications from other apps. Ledger One filters enabled bank, payment and mail apps for transaction previews. It does this even when the app is closed. Matching text is queued in encrypted device storage until processed. The app retains extracted suggestions and the last match time. Leave these sources off to use sharing, paste or manual entry."
+    : "Only message text you pass through Shortcuts or paste into the app is used for suggestions.";
+  const network = playStore
+    ? "This Play build has no Internet permission. Store and repository links open in other apps."
+    : "Only tapping Check for updates requests public release information from GitHub. GitHub can see connection details such as your IP address. No ledger or message data is sent. Links open in other apps.";
+  modal(
+    "Privacy & permissions",
+    "<h3>On your phone</h3><p>Ledger One App stores accounts, transactions, investments and settings on this device. There is no cloud account, advertising or analytics. Your device handles authentication. Ledger One never receives your biometric data or PIN.</p>" +
+      "<h3>Optional alerts</h3><p>" +
+      alerts +
+      " Turn off sources under Transaction detection. Revoke permissions in system settings. If your phone shows a security warning, leave the permission off and keep system protection enabled.</p>" +
+      "<h3>Connections</h3><p>" +
+      network +
+      "</p>" +
+      "<h3>Retention and deletion</h3><p>Records stay until deleted or replaced. A local recovery copy may retain earlier records. Clearing app storage or uninstalling removes local data. Keep a portable backup first. Delete exports separately. Excel files are readable, and a storage provider you choose may sync them.</p>" +
+      "<h3>Contact</h3><p>For general questions use the Ledger One App GitHub project. Never post financial records or private alerts publicly.</p>" +
+      button("project:repo", "Open GitHub project", "secondary"),
+  );
+};
 function refreshDetection() {
   if (page === "detection") render();
 }
@@ -446,6 +504,50 @@ Object.assign(actions, {
     if (android) Android.requestLock(!db.prefs.lock);
     else iosSend("lock", { enabled: !db.prefs.lock });
   },
+  haptics: () => {
+    const enabled = db.prefs.haptics === false;
+    change((b) => (b.prefs.haptics = enabled), enabled ? "Haptics on" : "Haptics off");
+    if (enabled) {
+      if (android) Android.tap();
+      else if (ios) iosSend("tap");
+    }
+  },
+  lockNow: () => {
+    if (!db.prefs.lock) return;
+    if (android) Android.lockNow();
+    else if (ios) iosSend("lockNow");
+  },
+  lockDelay: () => {
+    const delay = lockDelay()[0];
+    modal(
+      "Lock after",
+      "<p>Choose how long you can return without unlocking after leaving Ledger One.</p>" +
+        '<div class="options">' +
+        lockTimes
+          .map(([n, label]) =>
+            button(
+              "setDelay:" + n,
+              avatar("Clock", n === delay ? 0 : 4) +
+                '<span class="grow">' +
+                esc(label) +
+                "</span>" +
+                (n === delay ? icon("Check", "tick") : ""),
+              "choice",
+              "Lock after " + label,
+            ),
+          )
+          .join("") +
+        "</div>",
+    );
+    sheet
+      .querySelectorAll(".choice")
+      .forEach((el, i) => el.setAttribute("aria-pressed", String(lockTimes[i][0] === delay)));
+  },
+  setDelay: (value) => {
+    const selected = lockTimes.find(([n]) => String(n) === value);
+    if (selected && db.prefs.lock)
+      change((b) => (b.prefs.lockMinutes = selected[0]), "Lock delay saved");
+  },
   auto: () =>
     form(
       "Logging mode",
@@ -478,9 +580,9 @@ Object.assign(actions, {
       "Enable detection?",
       "<p>" +
         (key === "sms"
-          ? "SMS permission lets the app inspect incoming SMS, including sensitive messages. Some installations restrict it."
-          : "Notification access may expose sensitive notifications from other apps. Ledger One checks only supported apps for the sources you enable. Email detection reads notification text only.") +
-        " Matching snippets are processed on your phone and cleared from the queue after processing. Revoke access in Android settings at any time.</p>",
+          ? "Ledger One reads incoming SMS for payment suggestions, even when closed. This includes access to sensitive texts."
+          : "Notification access can expose sensitive notifications. Ledger One checks enabled bank, payment and mail app previews for payment suggestions, even when closed. It cannot read your mailbox.") +
+        " Matching text is queued locally in encrypted storage and cleared after processing. Extracted suggestions stay on your device. Revoke access in Android settings at any time.</p><p>If Android restricts access, leave it off. Use Share, Paste or manual entry instead.</p>",
       "Continue",
       () => {
         change((b) => (b.prefs[key] = true), "");

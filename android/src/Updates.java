@@ -11,6 +11,7 @@ import org.json.*;
 
 // Only invoked from the update button. This class has no access to a ledger or Android context.
 final class Updates {
+    static final boolean PLAY = false;
     private static final String REPO = "https://github.com/synxius/ledger-one-app";
     private static final String FEED = "https://api.github.com/repos/synxius/ledger-one-app/releases?per_page=30";
     private static final String TAG = "v[0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}(-(alpha|beta|rc)\\.[0-9]{1,5})?";

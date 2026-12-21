@@ -2,6 +2,7 @@ package app.ledgerone.mobile;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.NotificationManager;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -33,12 +34,17 @@ public final class MainActivity extends Activity {
     private final Updates updates=new Updates();
     private String permission="";
     private CancellationSignal challenge;
+    private LedgerApplication app;
+    private boolean resumed;
+    private Boolean confirmedLock;
     private boolean locked(){return getSharedPreferences("options",0).getBoolean("lock",false);}
     private void toast(String s){runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());}
     private void script(String s){runOnUiThread(()->{if(ready&&unlocked)web.evaluateJavascript(s,null);});}
 
     @Override public void onCreate(Bundle bundle){
         super.onCreate(bundle);
+        app=(LedgerApplication)getApplication();
+        app.screens.add(this);
         if(Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
@@ -111,6 +117,10 @@ public final class MainActivity extends Activity {
         unlocked=true;web.setVisibility(View.VISIBLE);
         if(!loaded){loaded=true;web.loadUrl(HOME);}
         else script("checkPending()");
+        if(confirmedLock!=null){
+            script("lockChanged("+confirmedLock+")");
+            confirmedLock=null;
+        }
     }
     private void authenticate(boolean unlock){
         if(authenticating)return;
@@ -118,25 +128,75 @@ public final class MainActivity extends Activity {
             toast("Set up a device screen lock first.");if(unlock)finish();return;
         }
         authenticating=true;
-        challenge=new CancellationSignal();
+        final CancellationSignal request=new CancellationSignal();
+        challenge=request;
         BiometricPrompt prompt=new BiometricPrompt.Builder(this).setTitle("Ledger One App")
             .setAllowedAuthenticators(AUTH).build();
         prompt.authenticate(challenge,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+                if(request!=challenge||request.isCanceled()||isFinishing()||isDestroyed())return;
+                challenge=null;
                 authenticating=false;
-                if(unlock)showLedger();else script("lockChanged("+(!locked())+")");
+                if(!deviceAvailable()){app.invalidateSession();return;}
+                if(!unlock)confirmedLock=!locked();
+                app.session.authenticated();
+                if(resumed)showLedger();
+                else app.session.background(SystemClock.elapsedRealtime());
             }
             @Override public void onAuthenticationError(int code,CharSequence message){
+                if(request!=challenge)return;
+                challenge=null;
                 authenticating=false;if(unlock)finish();else toast(message.toString());
             }
         });
     }
+    private boolean deviceAvailable(){
+        return getSystemService(PowerManager.class).isInteractive() &&
+            !getSystemService(KeyguardManager.class).isDeviceLocked();
+    }
+    void protectScreen(){
+        confirmedLock=null;
+        if(challenge!=null){
+            CancellationSignal old=challenge;
+            challenge=null;
+            authenticating=false;
+            old.cancel();
+        }
+        if(locked()){unlocked=false;web.setVisibility(View.INVISIBLE);}
+    }
+    void resumeIfVisible(){
+        if(!resumed||isFinishing()||isDestroyed()||authenticating)return;
+        if(!locked()){showLedger();return;}
+        if(!deviceAvailable()){app.invalidateSession();return;}
+        int delay=getSharedPreferences("options",0).getInt("lockMinutes",LockSession.DEFAULT_MINUTES);
+        if(app.session.resume(SystemClock.elapsedRealtime(),delay))showLedger();
+        else {
+            unlocked=false;
+            web.setVisibility(View.INVISIBLE);
+            authenticate(true);
+        }
+    }
     @Override protected void onResume(){
         super.onResume();
-        if(locked()&&!unlocked)authenticate(true);else showLedger();
+        resumed=true;
+        resumeIfVisible();
+    }
+    @Override protected void onPause(){
+        resumed=false;
+        if(!getSystemService(PowerManager.class).isInteractive())app.invalidateSession();
+        super.onPause();
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused&&resumed&&!unlocked)resumeIfVisible();
     }
     @Override protected void onStop(){
-        if(locked()){web.setVisibility(View.INVISIBLE);unlocked=false;}
+        if(locked()){
+            web.setVisibility(View.INVISIBLE);
+            unlocked=false;
+            if(!deviceAvailable())app.invalidateSession();
+            else app.session.background(SystemClock.elapsedRealtime());
+        }
         super.onStop();
     }
     @Override public void onBackPressed(){handleBack();}
@@ -148,7 +208,8 @@ public final class MainActivity extends Activity {
         });
     }
     @Override protected void onDestroy(){
-        if(challenge!=null)challenge.cancel();
+        app.screens.remove(this);
+        protectScreen();
         web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();
     }
     private void requestSource(String key){
@@ -188,6 +249,20 @@ public final class MainActivity extends Activity {
         }
     }
     private class Bridge {
+        @JavascriptInterface public boolean playStore(){return Updates.PLAY;}
+        @JavascriptInterface public void tap(){
+            runOnUiThread(()->{
+                if(resumed&&unlocked&&!isDestroyed())
+                    web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            });
+        }
+        @JavascriptInterface public void lockNow(){
+            runOnUiThread(()->{
+                if(!unlocked||!locked())return;
+                app.invalidateSession();
+                finish();
+            });
+        }
         @JavascriptInterface public void checkUpdates(){
             if(unlocked)updates.check(json -> script("showUpdates("+JSONObject.quote(json)+")"));
         }

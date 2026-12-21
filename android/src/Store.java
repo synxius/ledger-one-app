@@ -60,6 +60,7 @@ final class Store {
         }
         write("ledger",json);
         var edit=preferences.edit();
+        edit.putInt("lockMinutes",LockSession.minutes(settings.optInt("lockMinutes",LockSession.DEFAULT_MINUTES)));
         for(String name:new String[]{"bank","sms","mail","lock"})edit.putBoolean(name,settings.optBoolean(name));
         if(snapshot)edit.putString("day",day);
         edit.commit();

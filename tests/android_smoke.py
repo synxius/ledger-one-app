@@ -123,7 +123,7 @@ def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
     dest = "/sdcard/Download/" + SAMPLE
-    print(adb("install", "-r", "build/Ledger-One-App-0.1.1.apk"))
+    print(adb("install", "-r", "build/Ledger-One-App-0.1.2.apk"))
     # sys.boot_completed can be set before shared storage has finished mounting.
     for attempt in range(15):
         try:

@@ -32,6 +32,9 @@ struct LedgerOneApp: App {
                 if next == .background { ledger.protect() }
                 if next == .active { ledger.unlock() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                ledger.expire()
+            }
             .fileExporter(isPresented: $ledger.exporting, document: ledger.document,
                           contentType: ledger.fileType, defaultFilename: ledger.filename) { result in
                 if case .failure(let error) = result { ledger.notice = error.localizedDescription }
@@ -69,6 +72,7 @@ struct NavigationDock: View {
                 ForEach(tabs, id: \.0) { tab in
                     let selected = model.tab == tab.0
                     Button {
+                        model.tap()
                         model.invoke("actions.go(destination)", ["destination": tab.0])
                     } label: {
                         VStack(spacing: 3) {
@@ -81,7 +85,7 @@ struct NavigationDock: View {
                     }
                 }
             }.padding(5).ledgerGlass()
-            Button { model.invoke("actions.add()") } label: {
+            Button { model.tap(); model.invoke("actions.add()") } label: {
                 Image(systemName: "plus").font(.title2).frame(width: 56,height: 56)
             }.accessibilityLabel("Add transaction").ledgerGlass()
         }.buttonStyle(.plain)
@@ -119,6 +123,9 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
     var alerts: [String] = []
     private var ready = false
     private var authenticating = false
+    private var context: LAContext?
+    private var resumeUntil: ContinuousClock.Instant?
+    private let feedback = UIImpactFeedbackGenerator(style: .light)
     private let prefs = UserDefaults.standard
     private let directory = URL.applicationSupportDirectory.appendingPathComponent("Ledger", isDirectory: true)
     private var page: URL? { Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") }
@@ -146,22 +153,43 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
             if case .failure(let error) = result { self?.notice = error.localizedDescription }
         }
     }
+    func tap() {
+        guard !locked, prefs.object(forKey:"haptics") as? Bool != false else { return }
+        feedback.impactOccurred()
+    }
     func protect() {
-        if prefs.bool(forKey: "lock") { locked = true }
+        guard prefs.bool(forKey:"lock"), !locked else { return }
+        let delay = prefs.object(forKey:"lockMinutes") as? Int ?? 5
+        locked = true
+        resumeUntil = [1,2,5,10,15].contains(delay) && UIApplication.shared.isProtectedDataAvailable
+            ? ContinuousClock.now.advanced(by: .seconds(delay * 60)) : nil
+    }
+    func expire() {
+        resumeUntil = nil
+        if prefs.bool(forKey:"lock") { locked = true }
+        context?.invalidate()
+        context = nil
+        authenticating = false
     }
     private func authenticate(_ done: @escaping () -> Void) {
         guard !authenticating else { return }
         authenticating = true
         let context = LAContext()
+        self.context = context
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Access your financial records") { ok, _ in
             Task { @MainActor in
+                guard self.context === context else { return }
+                self.context = nil
                 self.authenticating = false
-                if ok { done() }
+                if ok && UIApplication.shared.isProtectedDataAvailable { done() }
             }
         }
     }
     func unlock() {
-        if locked && prefs.bool(forKey:"lock") { authenticate { self.showBook() } }
+        guard UIApplication.shared.isProtectedDataAvailable else { expire(); return }
+        let fresh = resumeUntil.map { ContinuousClock.now < $0 } ?? false
+        resumeUntil = nil
+        if locked && prefs.bool(forKey:"lock") && !fresh { authenticate { self.showBook() } }
         else { showBook() }
     }
     private func showBook() {
@@ -199,6 +227,8 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         }
         try Data(json.utf8).write(to: folder.appendingPathComponent("ledger"), options: [.atomic,.completeFileProtection])
         prefs.set(settings["lock"] as? Bool ?? false,forKey:"lock")
+        prefs.set(settings["lockMinutes"] as? Int ?? 5, forKey:"lockMinutes")
+        prefs.set(settings["haptics"] as? Bool ?? true, forKey:"haptics")
     }
     private func checkUpdates() async {
         let url = URL(string: "https://api.github.com/repos/synxius/ledger-one-app/releases?per_page=30")!
@@ -223,6 +253,8 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
               let body = message.body as? [String: Any] else { return }
         do {
             switch body["action"] as? String {
+            case "tap": tap()
+            case "lockNow": expire()
             case "checkUpdates":
                 Task { await self.checkUpdates() }
             case "project":
