@@ -1,0 +1,233 @@
+package app.ledgerone.mobile;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.hardware.biometrics.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.util.Base64;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+import org.json.JSONObject;
+
+public final class MainActivity extends Activity {
+    private static final String HOME="https://ledger.invalid/index.html";
+    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44;
+    private static final String EXCEL="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final int AUTH=BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    private WebView web;
+    private FrameLayout root;
+    private Store store;
+    private ValueCallback<Uri[]> picker;
+    private byte[] export;
+    private boolean review=false,ready=false,loaded=false,unlocked=false,authenticating=false,night=false;
+    private String permission="";
+    private CancellationSignal challenge;
+    private boolean locked(){return getSharedPreferences("options",0).getBoolean("lock",false);}
+    private void toast(String s){runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());}
+    private void script(String s){runOnUiThread(()->{if(ready&&unlocked)web.evaluateJavascript(s,null);});}
+
+    @Override public void onCreate(Bundle bundle){
+        super.onCreate(bundle);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        getWindow().setDecorFitsSystemWindows(false);
+        root=new FrameLayout(this);
+        web=new WebView(this);
+        root.addView(web);
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            var edges=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            v.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        root.requestApplyInsets();
+        store=new Store(this);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setBlockNetworkLoads(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSaveFormData(false);
+        web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        web.addJavascriptInterface(new Bridge(),"Android");
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
+                Uri u=request.getUrl();
+                String path=u.getPath();
+                if("https".equals(u.getScheme())&&"ledger.invalid".equals(u.getHost())&&path!=null&&path.matches("/[a-z]+\\.(js|css|html)")){
+                    String mime=path.endsWith(".css")?"text/css":path.endsWith(".js")?"application/javascript":"text/html";
+                    try{return new WebResourceResponse(mime,"utf-8",getAssets().open(path.substring(1)));}
+                    catch(IOException ignored){}
+                }
+                return new WebResourceResponse("text/plain","utf-8",404,"Missing",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onPageFinished(WebView view,String url){
+                ready=HOME.equals(url);
+                if(ready)script("checkPending()");
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(picker!=null)picker.onReceiveValue(null);
+                picker=cb;
+                Intent choose=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try{startActivityForResult(choose,OPEN);}
+                catch(ActivityNotFoundException e){picker.onReceiveValue(null);picker=null;toast("Install a document picker to open files.");}
+                return true;
+            }
+        });
+        process(getIntent());
+    }
+    private void process(Intent intent){
+        review="review".equals(intent.getAction());
+        if(Intent.ACTION_SEND.equals(intent.getAction())){
+            CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if(text!=null)review=Alerts.capture(this,text.toString(),"Shared text",false);
+            if(!review)toast("No new payment found in the shared text.");
+        }
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);process(intent);script("checkPending()");
+    }
+    private void showLedger(){
+        unlocked=true;web.setVisibility(View.VISIBLE);
+        if(!loaded){loaded=true;web.loadUrl(HOME);}
+        else script("checkPending()");
+    }
+    private void authenticate(boolean unlock){
+        if(authenticating)return;
+        if(getSystemService(BiometricManager.class).canAuthenticate(AUTH)!=BiometricManager.BIOMETRIC_SUCCESS){
+            toast("Set up a device screen lock first.");if(unlock)finish();return;
+        }
+        authenticating=true;
+        challenge=new CancellationSignal();
+        BiometricPrompt prompt=new BiometricPrompt.Builder(this).setTitle("Ledger One App")
+            .setAllowedAuthenticators(AUTH).build();
+        prompt.authenticate(challenge,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+                authenticating=false;
+                if(unlock)showLedger();else script("lockChanged("+(!locked())+")");
+            }
+            @Override public void onAuthenticationError(int code,CharSequence message){
+                authenticating=false;if(unlock)finish();else toast(message.toString());
+            }
+        });
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(locked()&&!unlocked)authenticate(true);else showLedger();
+        if(ready&&unlocked){
+            if(!getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Alerts.class))){
+                script("if(db.prefs.bank)sourceDenied('bank');if(db.prefs.mail)sourceDenied('mail')");
+            }
+            if(checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)script("if(db.prefs.sms)sourceDenied('sms')");
+        }
+    }
+    @Override protected void onStop(){
+        if(locked()){web.setVisibility(View.INVISIBLE);unlocked=false;}
+        super.onStop();
+    }
+    @Override public void onBackPressed(){
+        if(!ready||!unlocked){finish();return;}
+        web.evaluateJavascript("onDeviceBack()",v->{if(!"true".equals(v))moveTaskToBack(true);});
+    }
+    @Override protected void onDestroy(){
+        if(challenge!=null)challenge.cancel();
+        web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();
+    }
+    private void requestSource(String key){
+        if("sms".equals(key)){
+            if(checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS},SMS);
+        }else if("settings".equals(key)||!getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Alerts.class))){
+            try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+            catch(ActivityNotFoundException e){toast("Notification access is unavailable on this device.");}
+        }
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if(code==NOTIFY)requestSource(permission);
+        if(code==SMS&&(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED))script("sourceDenied('sms')");
+    }
+    @Override protected void onActivityResult(int code,int status,Intent result){
+        super.onActivityResult(code,status,result);
+        Uri uri=status==RESULT_OK&&result!=null?result.getData():null;
+        if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
+        if(code==OPEN&&picker!=null){
+            picker.onReceiveValue(uri==null?null:new Uri[]{uri});picker=null;
+        }
+        if(code==SAVE){
+            byte[] data=export;export=null;
+            if(data==null||uri==null)return;
+            final Uri target=uri;
+            new Thread(()->{
+                try(OutputStream out=getContentResolver().openOutputStream(target,"wt")){
+                    if(out==null)throw new IOException();
+                    out.write(data);out.flush();toast("File saved");
+                }catch(IOException|RuntimeException e){toast("Could not save file. Try another location.");}
+            }).start();
+        }
+    }
+    private class Bridge {
+        @JavascriptInterface public String load(){
+            if(!unlocked)return "locked";
+            try{return store.read("ledger");}catch(Exception e){return "unreadable";}
+        }
+        @JavascriptInterface public boolean save(String json){
+            if(!unlocked)return false;
+            try{store.save(json);return true;}catch(Exception e){return false;}
+        }
+        @JavascriptInterface public String recovery(){
+            if(!unlocked)return "";
+            try{return store.read("recovery");}catch(Exception e){return "";}
+        }
+        @JavascriptInterface public String alerts(){return unlocked?Alerts.pending(MainActivity.this):"[]";}
+        @JavascriptInterface public void acknowledge(String ids){
+            try{Alerts.remove(MainActivity.this,ids);}catch(Exception e){toast("Could not clear reviewed alerts.");}
+        }
+        @JavascriptInterface public boolean openInbox(){boolean was=review;review=false;return was;}
+        @JavascriptInterface public void appearance(boolean dark){
+            runOnUiThread(()->{
+                night=dark;
+                root.setBackgroundColor(Color.parseColor(dark?"#0E1715":"#F6F8F5"));
+                int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(night?0:flags,flags);
+            });
+        }
+        @JavascriptInterface public void requestLock(boolean enabled){
+            if(unlocked&&locked()!=enabled)runOnUiThread(()->authenticate(false));
+        }
+        @JavascriptInterface public void permission(String key){
+            runOnUiThread(()->{
+                permission=key;
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY);
+                else requestSource(key);
+            });
+        }
+        @JavascriptInterface public void exportFile(String name,String data){
+            if(!unlocked||!name.matches("[A-Za-z0-9_-]+\\.(xlsx|ldo)"))return;
+            byte[] bytes=Base64.decode(data,Base64.DEFAULT);
+            runOnUiThread(()->{
+                if(export!=null)return;
+                export=bytes;
+                Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(name.endsWith(".xlsx")?EXCEL:"application/octet-stream").putExtra(Intent.EXTRA_TITLE,name);
+                try{startActivityForResult(save,SAVE);}
+                catch(ActivityNotFoundException e){export=null;toast("No document picker available.");}
+            });
+        }
+    }
+}
