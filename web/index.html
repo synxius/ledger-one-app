@@ -16,13 +16,15 @@
     <script defer src="excel.js"></script>
     <script defer src="app.js"></script>
     <script defer src="forms.js"></script>
+    <script defer src="ui.js"></script>
     <script defer src="notices.js"></script>
     <script defer src="device.js"></script>
   </head>
   <body>
     <main id="main"></main>
     <nav id="nav"></nav>
-    <dialog id="sheet"></dialog>
+    <dialog id="sheet" aria-labelledby="sheetHeading"></dialog>
+    <dialog id="chooser" aria-labelledby="choiceHeading"></dialog>
     <output id="toast" role="status"></output>
     <input id="file" type="file" hidden />
     <noscript>Enable JavaScript to open Ledger One App.</noscript>

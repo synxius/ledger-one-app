@@ -16,11 +16,11 @@ function check(name, label, on, sub = "") {
   return `<label class="check"><span>${esc(label)}${sub ? "<small>" + esc(sub) + "</small>" : ""}</span><input type="checkbox" name="${esc(name)}" ${on ? "checked" : ""}></label>`;
 }
 function form(title, fields, submit, onSave, extra = "") {
-  formHandler = onSave;
   modal(
     title,
     `<form>${fields}<button class="pill" type="submit">${esc(submit)}</button></form>${extra}`,
   );
+  formHandler = onSave;
 }
 sheet.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -226,6 +226,7 @@ function txForm(id, preset = {}, alertId = "") {
   }
   kindField.onchange = () => {
     category.value = defaults[kindField.value];
+    refreshChoice(category);
     showOptions();
   };
   category.onchange = showOptions;
@@ -395,12 +396,11 @@ function filterForm(exporting) {
       if (exporting) {
         const rows = matching(f);
         if (!rows.length) throw Error("No transactions in this range.");
-          const blob = makeWorkbook(db, rows, !!f.notes, !!f.totals, f);
+        const blob = makeWorkbook(db, rows, !!f.notes, !!f.totals, f);
         saveFile("LedgerOne-" + (f.from || "start") + "-" + (f.to || "latest") + ".xlsx", blob);
         sheet.close();
       } else {
-        filters = f;
-        navigate("activity");
+        navigate("activity", "", f);
       }
     },
   );
@@ -418,16 +418,17 @@ function period() {
   });
 }
 function applyMonth(extra = {}) {
-  filters = { from: month + "-01", to: month + "-31", ...extra };
-  filters.to = iso(new Date(+month.slice(0, 4), +month.slice(5), 0));
-  navigate("activity");
+  navigate("activity", "", {
+    from: month + "-01",
+    to: iso(new Date(+month.slice(0, 4), +month.slice(5), 0)),
+    ...extra,
+  });
 }
 const actions = {
   go: (dest) => {
-    if (dest === "activity") filters = {};
-    navigate(dest);
+    navigate(dest, "", dest === "activity" && page !== dest ? {} : filters);
   },
-  close: () => sheet.close(),
+  close: () => dismissSheet(),
   custom: customize,
   period,
   account: accountForm,
@@ -474,8 +475,7 @@ const actions = {
   },
   cat: (name) => applyMonth({ category: name }),
   history: (name) => {
-    filters = { account: name };
-    navigate("activity");
+    navigate("activity", "", { account: name });
   },
   investmentList: () => applyMonth({ kind: "Investment" }),
   liabilities: () =>

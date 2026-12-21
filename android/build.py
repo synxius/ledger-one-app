@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
     with ZipFile(tmp / "app.apk","a",ZIP_DEFLATED) as apk:
         apk.write(tmp / "classes.dex", "classes.dex")
     run(tools / ("zipalign"+exe), "-P", "16", "-f", "4", tmp / "app.apk", tmp / "aligned.apk")
-    target = out / "Ledger-One-App-0.1.0.apk"
+    target = out / "Ledger-One-App-0.1.1.apk"
     run(java_bin, "-jar", tools / "lib/apksigner.jar", "sign", "--ks", keyfile,
         "--ks-pass", "pass:android", "--out", target, tmp / "aligned.apk")
     run(java_bin, "-jar", tools / "lib/apksigner.jar", "verify", "--verbose", target)

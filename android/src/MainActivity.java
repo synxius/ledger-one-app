@@ -28,7 +28,9 @@ public final class MainActivity extends Activity {
     private Store store;
     private ValueCallback<Uri[]> picker;
     private byte[] export;
-    private boolean review=false,ready=false,loaded=false,unlocked=false,authenticating=false,night=false;
+    private boolean ready=false,loaded=false,authenticating=false,night=false;
+    private volatile boolean review=false,unlocked=false;
+    private final Updates updates=new Updates();
     private String permission="";
     private CancellationSignal challenge;
     private boolean locked(){return getSharedPreferences("options",0).getBoolean("lock",false);}
@@ -37,6 +39,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle bundle){
         super.onCreate(bundle);
+        if(Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setDecorFitsSystemWindows(false);
         root=new FrameLayout(this);
@@ -128,27 +134,28 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         if(locked()&&!unlocked)authenticate(true);else showLedger();
-        if(ready&&unlocked){
-            if(!getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Alerts.class))){
-                script("if(db.prefs.bank)sourceDenied('bank');if(db.prefs.mail)sourceDenied('mail')");
-            }
-            if(checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)script("if(db.prefs.sms)sourceDenied('sms')");
-        }
     }
     @Override protected void onStop(){
         if(locked()){web.setVisibility(View.INVISIBLE);unlocked=false;}
         super.onStop();
     }
-    @Override public void onBackPressed(){
-        if(!ready||!unlocked){finish();return;}
-        web.evaluateJavascript("onDeviceBack()",v->{if(!"true".equals(v))moveTaskToBack(true);});
+    @Override public void onBackPressed(){handleBack();}
+    private void handleBack(){
+        if(!ready||!unlocked||isFinishing())return;
+        // The web layer returns false only for a confirmed second Back at Home.
+        web.evaluateJavascript("onDeviceBack()",v->{
+            if("false".equals(v) && unlocked && !isFinishing())finish();
+        });
     }
     @Override protected void onDestroy(){
         if(challenge!=null)challenge.cancel();
         web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();
     }
     private void requestSource(String key){
-        if("sms".equals(key)){
+        if("app".equals(key)){
+            try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+            catch(ActivityNotFoundException e){toast("Open Ledger One in your device settings.");}
+        }else if("sms".equals(key)){
             if(checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS},SMS);
         }else if("settings".equals(key)||!getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Alerts.class))){
@@ -159,7 +166,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(code,permissions,grants);
         if(code==NOTIFY)requestSource(permission);
-        if(code==SMS&&(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED))script("sourceDenied('sms')");
+        if(code==SMS||code==NOTIFY)script("refreshDetection()");
     }
     @Override protected void onActivityResult(int code,int status,Intent result){
         super.onActivityResult(code,status,result);
@@ -181,6 +188,32 @@ public final class MainActivity extends Activity {
         }
     }
     private class Bridge {
+        @JavascriptInterface public void checkUpdates(){
+            if(unlocked)updates.check(json -> script("showUpdates("+JSONObject.quote(json)+")"));
+        }
+        @JavascriptInterface public void project(String page,String tag){
+            if(!unlocked)return;
+            Uri uri=Updates.link(page,tag);
+            if(uri!=null)runOnUiThread(()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}
+                catch(ActivityNotFoundException e){toast("No browser is available.");}
+            });
+        }
+        @JavascriptInterface public boolean matchesAlert(String message){return Alerts.matches(message);}
+        @JavascriptInterface public String access(){
+            if(!unlocked)return "{}";
+            NotificationManager nm=getSystemService(NotificationManager.class);
+            boolean listener=nm.isNotificationListenerAccessGranted(new ComponentName(MainActivity.this,Alerts.class));
+            var channel=nm.getNotificationChannel("review");
+            Map<String,Object> status=new HashMap<>();
+            status.put("bank",listener);
+            status.put("mail",listener);
+            status.put("sms",checkSelfPermission(Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED);
+            status.put("notify",nm.areNotificationsEnabled() && (channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE));
+            for(String key:new String[]{"sms","bank","mail"})
+                status.put(key+"Time",getSharedPreferences("options",0).getLong(key+"Time",0));
+            return new JSONObject(status).toString();
+        }
         @JavascriptInterface public String load(){
             if(!unlocked)return "locked";
             try{return store.read("ledger");}catch(Exception e){return "unreadable";}
@@ -212,7 +245,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void permission(String key){
             runOnUiThread(()->{
                 permission=key;
-                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                if(!"app".equals(key)&&!"settings".equals(key)&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY);
                 else requestSource(key);
             });

@@ -1,4 +1,21 @@
 "use strict";
+const buildTag = "v0.1.1-alpha.1";
+// Include public previews as well as stable releases. Raw string ordering fails at 0.1.10.
+function latestTag(tags) {
+  const releases = [];
+  for (const tag of tags) {
+    if (typeof tag !== "string") continue;
+    const parts = /^v(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:-(alpha|beta|rc)\.(\d{1,5}))?$/.exec(tag);
+    if (!parts) continue;
+    const channel = ["alpha", "beta", "rc", undefined].indexOf(parts[4]);
+    releases.push({ tag, key: [+parts[1], +parts[2], +parts[3], channel, +(parts[5] || 0)] });
+  }
+  releases.sort((a, b) => {
+    for (let i = 0; i < a.key.length; i++) if (b.key[i] !== a.key[i]) return b.key[i] - a.key[i];
+    return 0;
+  });
+  return releases[0]?.tag;
+}
 const classes = ["Stock", "Mutual Fund", "ETF", "EPFO", "PPF", "NPS", "Fixed Deposit", "Gold", "Other"];
 const kinds = [
   "Expense",
@@ -265,31 +282,44 @@ function parseAlert(text, date = iso()) {
     : /credit|received/i.test(action[1])
       ? "Income"
       : "Expense";
-  const merchant = msg.match(
-    /\b(?:at|to|from|towards|by)\s+(?!your\b|a\/c\b|rs\b|inr\b|card\b)([\p{L}][\p{L}\p{M}\d_ &'@.-]{1,60}?)(?=\s+(?:on|via|using|ref|upi|avl|bal|txn|is|for|from|with|a\/c|card)\b|[.,;:] |$)/iu,
+  const credited = msg.match(/[;,]\s*([\p{L}][\p{L}\p{M}\d_ &'@.-]{1,60}?)\s+(?:is\s+)?credited\b/iu);
+  const names = [
+    ...msg.matchAll(
+      /\b(at|to|from|towards|by)\s+(?:VPA\s+)?(?!your\b|a\/?c\b|acct\b|account\b|rs\b|inr\b|card\b)([\p{L}][\p{L}\p{M}\d_ &'@.-]{1,60}?)(?=\s+(?:on|via|using|ref|upi|avl|bal|txn|is|for|from|with|a\/?c|acct|card|to|at)\b|[.,;:] |$)/giu,
+    ),
+  ];
+  const merchant = names.find(
+    (m) =>
+      (kind === "Expense" ? /^(at|to|towards)$/i : /^(from|by|at)$/i).test(m[1]) &&
+      !/\b(bank|a\/c|acct|account|card)\b/i.test(m[2]),
   );
-  const title = (merchant?.[1] || "Bank transaction").replace(/[.,]+$/, "");
+  const title = (merchant?.[2] || (kind === "Expense" && credited?.[1]) || "Bank transaction").replace(
+    /[.,]+$/,
+    "",
+  );
   const bank =
     msg.match(/\b(ICICI|Kotak|Axis|HDFC|SBI|Amex|BOB|PNB|Canara|IDFC|IndusInd|YES BANK)\b/i)?.[1] || "";
   const last4 =
     msg.match(
-      /(?:\b(?:ending|card|a\/c|acct|account)\s*(?:no\.?)?\s*(?:xx+|\*+)?|xx+|\*+)(\d{4})\b/i,
+      /(?:\b(?:ending|card|a\/?c|acct|account)\s*(?:no\.?)?\s*(?:[x*]+\s*)?|\bx+\s*|\*+\s*)(\d{4})\b/i,
     )?.[1] || "";
   const reference =
-    msg.match(/(?:ref(?:erence)?|UTR|txn id|UPI ref)\s*(?:no\.?)?[: #.-]*([A-Za-z0-9]{8,30})/i)?.[1] ||
-    "";
+    msg.match(
+      /(?:ref(?:erence)?|UTR|txn id|UPI ref|UPI:)\s*(?:no\.?)?[: #.-]*([A-Za-z0-9]{8,30})/i,
+    )?.[1] || "";
   return { title, kind, amount, date, bank, last4, reference, card: /credit card|\bCC\b/i.test(msg) };
 }
 function suggest(book, alert) {
-  const candidates = book.accounts.filter((a) => alert.last4 && a.last4 === alert.last4);
-  const possible = candidates.length
-    ? candidates
-    : book.accounts.filter(
-        (a) =>
-          alert.bank &&
-          a.name.toLowerCase().includes(alert.bank.toLowerCase()) &&
-          (a.type === "Credit Card") === !!alert.card,
-      );
+  const matchingBank = book.accounts.filter(
+    (a) =>
+      alert.bank &&
+      a.name.toLowerCase().includes(alert.bank.toLowerCase()) &&
+      (a.type === "Credit Card") === !!alert.card,
+  );
+  const candidates = book.accounts.filter(
+    (a) => alert.last4 && a.last4 === alert.last4 && (!matchingBank.length || matchingBank.includes(a)),
+  );
+  const possible = candidates.length ? candidates : matchingBank.filter((a) => !alert.last4 || !a.last4);
   const account = possible.length === 1 ? possible[0].name : "";
   const prior = book.tx.find(
     (t) => t.title.toLowerCase() === alert.title.toLowerCase() && t.kind === alert.kind,

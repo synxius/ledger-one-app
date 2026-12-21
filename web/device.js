@@ -10,6 +10,63 @@ let importMode = "import",
 function iosSend(action, data = {}) {
   window.webkit.messageHandlers.ledger.postMessage({ action, ...data });
 }
+let updateTimer;
+function showUpdates(json) {
+  if (!sheet.open || !sheet.querySelector("#checking")) return;
+  clearTimeout(updateTimer);
+  let latest;
+  try {
+    const tags = JSON.parse(json);
+    if (Array.isArray(tags)) latest = latestTag(tags);
+  } catch {}
+  const current = line("Installed", buildTag);
+  const newer = latest && latest !== buildTag && latestTag([latest, buildTag]) === latest;
+  const info = !latest
+    ? "<p>GitHub could not confirm a release. Check your connection or try again later.</p>"
+    : newer
+      ? line("Available", latest) +
+        (android
+          ? "<p>Back up your ledger first. Your browser will download the signed APK from GitHub. Open it and choose Update to keep your existing ledger.</p>"
+          : "<p>Open GitHub for release details. Android packages cannot be installed on iOS.</p>")
+      : "<p>You have the latest available version.</p>";
+  const links =
+    (newer && android
+      ? button("project:apk:" + latest, icon("Download") + "Download update", "pill")
+      : "") +
+    button(
+      latest ? "project:notes:" + latest : "project:releases",
+      latest ? "View release on GitHub" : "Open GitHub releases",
+      "secondary",
+    );
+  sheet.querySelector("#sheetHeading").textContent = !latest
+    ? "Check unavailable"
+    : newer
+      ? "Update available"
+      : "Up to date";
+  sheet.querySelector("#checking").outerHTML = current + info + links;
+}
+actions.updates = () => {
+  modal(
+    "Checking for updates",
+    '<div id="checking" role="status"><p>Checking public GitHub releases. No ledger data is sent.</p></div>',
+  );
+  clearTimeout(updateTimer);
+  updateTimer = setTimeout(() => showUpdates(""), 20000);
+  if (android) Android.checkUpdates();
+  else if (ios) iosSend("checkUpdates");
+  else showUpdates("");
+};
+actions.project = (key) => {
+  const [page, tag = ""] = key.split(":");
+  if (android) Android.project(page, tag);
+  else if (ios) iosSend("project", { page, tag });
+  else
+    window.open(
+      "https://github.com/synxius/ledger-one-app" + (page === "repo" ? "" : "/releases"),
+      "_blank",
+      "noopener,noreferrer",
+    );
+};
 function from64(str) {
   return Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
 }
@@ -199,6 +256,50 @@ function privacy() {
     "</div><p>Local recovery copies are lost if you uninstall the app or lose your phone. Keep an encrypted file on a separate drive.</p>"
   );
 }
+function refreshDetection() {
+  if (page === "detection") render();
+}
+function sourceControls() {
+  const access = JSON.parse(Android.access());
+  function source(key, glyph, name, note, color) {
+    const enabled = db.prefs[key];
+    const time = access[key + "Time"];
+    const seen =
+      time && enabled
+        ? "Last match • " +
+          new Date(time).toLocaleString("en-IN", {
+            day: "numeric",
+            month: "short",
+            hour: "numeric",
+            minute: "2-digit",
+          })
+        : note;
+    return row(
+      "permission:" + key,
+      glyph,
+      name,
+      seen,
+      enabled ? (access[key] ? '<b class="positive">Ready</b>' : "Needs access") : "Off",
+      color,
+    );
+  }
+  return (
+    heading("Android sources") +
+    '<div class="card">' +
+    source("sms", "Smartphone", "New bank SMS", "Incoming messages only", 0) +
+    source("bank", "Bell", "Bank & payment apps", "Supported app notifications", 2) +
+    source("mail", "Inbox", "Email previews", "Gmail, Outlook and supported mail apps", 4) +
+    "</div>" +
+    (access.notify
+      ? ""
+      : '<p class="notice">Review notifications are off. Open the inbox for suggestions or enable notifications in app settings.</p>') +
+    "<p>Ready means access is granted. A last match time appears after a live alert passes the device filter. Notifications must contain the amount and payment details.</p>" +
+    '<div class="actions">' +
+    button("appAccess", "App settings", "secondary") +
+    button("permissions", "Notification access", "secondary") +
+    "</div>"
+  );
+}
 function detection() {
   const p = db.prefs;
   return (
@@ -224,35 +325,15 @@ function detection() {
     ) +
     "</div>" +
     (android
-      ? heading("Android sources") +
-        '<p>Notification access can expose sensitive notifications. Ledger One filters supported apps locally. SMS access is optional and device dependent.</p><div class="card">' +
-        row(
-          "permission:sms",
-          "Smartphone",
-          "New bank SMS",
-          "Read new payment alerts",
-          p.sms ? "On" : "Off",
-        ) +
-        row(
-          "permission:bank",
-          "Bell",
-          "Bank & payment apps",
-          "Supported app notifications",
-          p.bank ? "On" : "Off",
-          2,
-        ) +
-        row(
-          "permission:mail",
-          "Inbox",
-          "Email previews",
-          "Gmail, Outlook and supported mail apps",
-          p.mail ? "On" : "Off",
-          4,
-        ) +
-        "</div>" +
-        button("permissions", "Check device permissions", "secondary")
+      ? sourceControls()
       : "<p>Use Apple Shortcuts to pass alert text to the Ledger One action, or paste an individual message below.</p>") +
-    "<p>Payment suggestions stay on this device. Coverage depends on the alert format and the content your device makes available.</p>" +
+    heading("Test detection") +
+    "<p>Preview sample alerts without saving. These check the parser and account matching. Live delivery requires a new alert.</p>" +
+    '<div class="card">' +
+    row("bankTest:Kotak", "Smartphone", "Test Kotak", "Sample SMS • ₹245", "", 0) +
+    row("bankTest:ICICI", "Inbox", "Test ICICI", "Sample email preview • ₹860", "", 2) +
+    "</div>" +
+    "<p>To test a real message, remove personal details and paste the payment line only. Ignore the suggestion to keep your ledger unchanged.</p>" +
     button("paste", "Paste an alert", "pill") +
     button("sample", "Try a sample payment", "secondary")
   );
@@ -328,18 +409,8 @@ function checkPending() {
       Android.acknowledge(JSON.stringify(events.map((t) => t.id)));
     }
     if (Android.openInbox()) navigate("inbox");
+    refreshDetection();
   }
-}
-function onDeviceBack() {
-  if (sheet.open) {
-    sheet.close();
-    return true;
-  }
-  if (page !== "home") {
-    navigate("home");
-    return true;
-  }
-  return false;
 }
 function receiveLocalCopy(json) {
   if (!json) {
@@ -388,10 +459,28 @@ Object.assign(actions, {
       (f) => change((b) => (b.prefs.autoLog = !!f.auto)),
     ),
   permission: (key) => {
-    if (db.prefs[key]) return change((b) => (b.prefs[key] = false));
+    if (db.prefs[key]) {
+      if (!JSON.parse(Android.access())[key]) {
+        return modal(
+          "Access needed",
+          "<p>" +
+            (key === "sms"
+              ? "Check the SMS permission in Android app settings. Some installations restrict SMS. You can still use previews, share or paste."
+              : "Enable notification access for Ledger One App if Android offers it. You can also share or paste a single alert.") +
+            "</p>" +
+            button(key === "sms" ? "appAccess" : "permissions", "Open settings", "pill") +
+            button("stopSource:" + key, "Turn off this source", "secondary"),
+        );
+      }
+      return change((b) => (b.prefs[key] = false));
+    }
     form(
       "Enable detection?",
-      "<p>Only enable access for sources you want to monitor. Payment candidates are processed locally. You can revoke access in Android settings.</p>",
+      "<p>" +
+        (key === "sms"
+          ? "SMS permission lets the app inspect incoming SMS, including sensitive messages. Some installations restrict it."
+          : "Notification access may expose sensitive notifications from other apps. Ledger One checks only supported apps for the sources you enable. Email detection reads notification text only.") +
+        " Matching snippets are processed on your phone and cleared from the queue after processing. Revoke access in Android settings at any time.</p>",
       "Continue",
       () => {
         change((b) => (b.prefs[key] = true), "");
@@ -399,7 +488,46 @@ Object.assign(actions, {
       },
     );
   },
-  permissions: () => Android.permission("settings"),
+  stopSource: (key) => change((b) => (b.prefs[key] = false)),
+  permissions: () => {
+    sheet.close();
+    Android.permission("settings");
+  },
+  appAccess: () => {
+    sheet.close();
+    Android.permission("app");
+  },
+  bankTest: (bank) => {
+    const eligible = db.accounts.filter(
+      (a) => a.type !== "Credit Card" && a.name.toLowerCase().includes(bank.toLowerCase()),
+    );
+    const suffix = (eligible.length === 1 && eligible[0].last4) || (bank === "Kotak" ? "1234" : "5678");
+    const sample =
+      bank === "Kotak"
+        ? "Rs. 245.00 debited from Kotak Bank A/c XX" +
+          suffix +
+          " to Blue Fig Cafe via UPI. Ref 100000000001"
+        : "ICICI Bank Acct XX" +
+          suffix +
+          " debited for INR 860.00 at Sample Market on 05 Jan. UPI Ref No 100000000002";
+    const parsed = parseAlert(sample);
+    if (!parsed || (android && !Android.matchesAlert(sample)))
+      throw Error("Could not detect this sample.");
+    const rec = suggest(db, parsed);
+    modal(
+      bank + " sample",
+      "<p>" +
+        esc(sample) +
+        '</p><div class="notice">Payment detected • Preview only</div>' +
+        line("Amount", cash(rec.amount, true)) +
+        line("Merchant", rec.title) +
+        line("Type", rec.kind) +
+        line("Account", rec.account || "Needs selection") +
+        line("Category", rec.category) +
+        "<p>Nothing was saved. To match a real alert, add the account’s last four digits under More → Accounts.</p>" +
+        button("close", "Done", "pill"),
+    );
+  },
   sample: () =>
     queueAlerts(
       [
@@ -438,10 +566,6 @@ Object.assign(actions, {
 });
 function lockChanged(enabled) {
   change((b) => (b.prefs.lock = enabled));
-}
-function sourceDenied(key) {
-  if (["sms", "bank", "mail"].includes(key))
-    change((b) => (b.prefs[key] = false), "Permission unavailable");
 }
 if (ios) {
   document.body.classList.add("ios");

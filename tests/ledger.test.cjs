@@ -7,6 +7,60 @@ const path = require("node:path");
 const env = { crypto: webcrypto };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/model.js"), "utf8"), env);
 const { newBook, checkBook, parseAlert, suggest, summarize, paisa } = env;
+test("Kotak and ICICI debit notices prioritize the recipient and match the account", () => {
+  const book = newBook();
+  book.accounts = [
+    { name: "Kotak", type: "Bank", last4: "1234" },
+    { name: "ICICI", type: "Bank", last4: "5678" },
+    { name: "ICICI Credit", type: "Credit Card", last4: "9876" },
+  ];
+  for (const [message, title, account, amount] of [
+    [
+      "Rs. 245.00 debited from Kotak Bank A/c XX1234 to Blue Fig Cafe via UPI. Ref 100000000001",
+      "Blue Fig Cafe",
+      "Kotak",
+      24500,
+    ],
+    [
+      "Sent Rs. 20.50 from Kotak Bank AC X1234 to Local Store on 02 Jan. UPI Ref 111111111111",
+      "Local Store",
+      "Kotak",
+      2050,
+    ],
+    [
+      "ICICI Bank Acct XX5678 debited for INR 860.00 at Sample Market on 05 Jan. UPI Ref No 100000000002",
+      "Sample Market",
+      "ICICI",
+      86000,
+    ],
+    [
+      "ICICI Bank Acct XX5678 debited for Rs 150.40 on 01-Jan-26; Blue Sky credited. UPI: 123456789012",
+      "Blue Sky",
+      "ICICI",
+      15040,
+    ],
+    [
+      "INR 250 spent on ICICI Bank Credit Card ending XX9876 at Test Bakery on 05 Jan",
+      "Test Bakery",
+      "ICICI Credit",
+      25000,
+    ],
+  ]) {
+    const rec = suggest(book, parseAlert(message));
+    assert.equal(rec.kind, "Expense");
+    assert.equal(rec.title, title);
+    assert.equal(rec.account, account);
+    assert.equal(rec.amount, amount);
+  }
+  assert.equal(suggest(book, parseAlert("ICICI Bank Acct XX4444 debited for Rs. 60")).account, "");
+  assert.equal(parseAlert("Kotak Bank OTP 333333 for payment of Rs 345"), undefined);
+});
+test("version checks include previews, compare numbers and reject unrelated tags", () => {
+  assert.equal(env.latestTag(["v0.1.3", "v0.1.10-alpha.1", "v0.1.10-beta.2"]), "v0.1.10-beta.2");
+  assert.equal(env.latestTag(["v0.2.0-rc.1", "v0.2.0", "v0.2.0-alpha.7"]), "v0.2.0");
+  assert.equal(env.latestTag(["v0.1.0-alpha.1", "v0.1.1-alpha.1", "v0.1.1-alpha.2"]), "v0.1.1-alpha.2");
+  assert.equal(env.latestTag(["v1.2.3/other", "bad", ""]), undefined);
+});
 test("Indian currency and fractional paise", () => {
   assert.equal(paisa("₹1,23,456.78"), 12345678);
   assert.throws(() => paisa("2.003"));
@@ -72,7 +126,9 @@ test("payment parser rejects non-payments and flags duplicate candidates", () =>
 test("a date-filtered export never includes the portfolio even if every row matches", () => {
   const { book, makeWorkbook, fflate } = require("./workbook.cjs");
   const dump = (bytes) =>
-    Object.values(fflate.unzipSync(bytes)).map((file) => fflate.strFromU8(file)).join("");
+    Object.values(fflate.unzipSync(bytes))
+      .map((file) => fflate.strFromU8(file))
+      .join("");
   const full = dump(makeWorkbook(book, book.tx));
   assert.match(full, /Example deposit/);
   assert.match(full, /Example private note/);
@@ -90,7 +146,9 @@ test("new lending and borrowing affect cash unless already in the opening balanc
     esc: String,
     render() {},
     notify() {},
-    persist(next) { host.db = next; },
+    persist(next) {
+      host.db = next;
+    },
     db: newBook(),
   };
   host.db.accounts.push({ name: "Savings", opening: 50000 });

@@ -90,7 +90,7 @@ function heading(title, action = "", text = "See all") {
   return `<div class="hgroup"><h2>${esc(title)}</h2>${action ? button(action, text) : ""}</div>`;
 }
 function header(title, back = "", actions = "") {
-  return `<div class="bar"><div class="title">${back ? circle(back, "ArrowLeft", "Back") : ""}<h1>${esc(title)}</h1></div><div class="tools">${actions}</div></div>`;
+  return `<div class="bar"><div class="title">${back ? circle("back", "ArrowLeft", "Back") : ""}<h1>${esc(title)}</h1></div><div class="tools">${actions}</div></div>`;
 }
 function row(action, glyph, title, sub = "", tail = "", v = 0) {
   const body =
@@ -105,29 +105,23 @@ function line(label, amt) {
 function empty(glyph, title, note = "") {
   return `<div class="empty">${avatar(glyph)}<h3>${esc(title)}</h3><small>${esc(note)}</small></div>`;
 }
-function notify(message) {
+function notify(message, duration = 3600) {
   const out = $("#toast");
   out.textContent = message;
   out.className = "show";
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (out.className = ""), 3600);
+  toastTimer = setTimeout(() => (out.className = ""), duration);
 }
 function modal(title, body) {
-  sheet.innerHTML = `<div class="between sheettitle"><h2>${esc(title)}</h2>${circle("close", "X", "Close")}</div>${body}<div class="error" role="alert"></div>`;
+  prepareSheet();
+  sheet.innerHTML = `<div class="between sheettitle"><h2 id="sheetHeading">${esc(title)}</h2>${circle("close", "X", "Close")}</div>${body}<div class="error" role="alert"></div>`;
+  enhanceChoices();
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
 function fail(e) {
   if (sheet.open && sheet.querySelector(".error")) sheet.querySelector(".error").textContent = e.message;
   else notify(e.message);
-}
-function navigate(target, arg = "") {
-  if (sheet.open) sheet.close();
-  page = target;
-  detail = arg;
-  listLimit = 80;
-  render();
-  window.scrollTo(0, 0);
 }
 function render() {
   const night =
@@ -569,7 +563,21 @@ function more() {
     row("export", "Download", "Export to Excel", "Select dates, accounts and categories") +
     row("go:privacy", "Lock", "Privacy & backups", "Local copies, app lock and recovery", "", 2) +
     row("theme", "Moon", "Appearance", db.prefs.theme, "", 3) +
-    row("licenses", "FileSpreadsheet", "Open-source licenses", "Apache 2.0 and third-party notices") +
-    "</div><small>Ledger One App 0.1.0 • Offline preview</small>"
+    "</div>" +
+    heading("About Ledger One") +
+    '<div class="card">' +
+    row("project:repo", "Link", "GitHub repository", "synxius/ledger-one-app", icon("ArrowUpRight"), 2) +
+    row("updates", "RefreshCw", "Check for updates", "Contact GitHub now • " + buildTag) +
+    row(
+      "licenses",
+      "FileSpreadsheet",
+      "Open-source licenses",
+      "Apache 2.0 and third-party notices",
+      "",
+      4,
+    ) +
+    "</div><small>Ledger One App " +
+    buildTag +
+    "</small>"
   );
 }

@@ -200,12 +200,40 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         try Data(json.utf8).write(to: folder.appendingPathComponent("ledger"), options: [.atomic,.completeFileProtection])
         prefs.set(settings["lock"] as? Bool ?? false,forKey:"lock")
     }
+    private func checkUpdates() async {
+        let url = URL(string: "https://api.github.com/repos/synxius/ledger-one-app/releases?per_page=30")!
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        request.setValue("Ledger-One-iOS", forHTTPHeaderField: "User-Agent")
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        var json = ""
+        do {
+            let (bytes, response) = try await session.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 200, bytes.count <= 1048576,
+               let releases = try JSONSerialization.jsonObject(with: bytes) as? [[String:Any]] {
+                let tags = releases.compactMap { $0["tag_name"] as? String }
+                json = String(decoding: try JSONEncoder().encode(tags), as: UTF8.self)
+            }
+        } catch {}
+        invoke("showUpdates(json)", ["json":json])
+    }
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, !locked,
               message.frameInfo.request.url?.standardizedFileURL == page?.standardizedFileURL,
               let body = message.body as? [String: Any] else { return }
         do {
             switch body["action"] as? String {
+            case "checkUpdates":
+                Task { await self.checkUpdates() }
+            case "project":
+                let root = URL(string: "https://github.com/synxius/ledger-one-app")!
+                let target = body["page"] as? String
+                var url = target == "repo" ? root : root.appendingPathComponent("releases")
+                if target == "notes", let tag = body["tag"] as? String,
+                   tag.range(of: #"^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$"#, options:.regularExpression) != nil {
+                    url = url.appendingPathComponent("tag").appendingPathComponent(tag)
+                }
+                UIApplication.shared.open(url)
             case "ready":
                 let json = try read("ledger")
                 invoke("start(json)", ["json":json])

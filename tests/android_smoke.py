@@ -28,7 +28,8 @@ def find(*targets, tap=False, attempts=5):
             continue
         labels = [(n.get("text", "") + " " + n.get("content-desc", "")).strip() for n in tree.iter()]
         for target in targets:
-            for n, label in zip(tree.iter(), labels):
+            matches = sorted(zip(tree.iter(), labels), key=lambda pair: len(pair[1]))
+            for n, label in matches:
                 if target.lower() not in label.lower():
                     continue
                 x, y, right, bottom = map(int, re.findall(r"-?\d+", n.get("bounds")))
@@ -43,11 +44,48 @@ def find(*targets, tap=False, attempts=5):
     raise AssertionError(f"Could not find {targets}")
 
 
+def back():
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.45)
+
+
+def ledger_foreground():
+    state = adb("shell", "dumpsys", "activity", "activities")
+    return any(PACKAGE in line and "resumedactivity" in line.lower() for line in state.splitlines())
+
+
+def navigation():
+    find("Activity", tap=True)
+    find("Invest", tap=True)
+    find("More", tap=True)
+    find("Your money")
+    find("Add transaction", tap=True)
+    find("Type, Expense", "Expense", tap=True)
+    find("Transaction type")
+    back()
+    find("Merchant or description")
+    back()
+    find("Your money")
+    back()
+    find("Investments")
+    back()
+    find("Clear filters")
+    back()
+    find("9,800")
+    assert ledger_foreground()
+    back()
+    assert ledger_foreground(), "First Back closed the app"
+    back()
+    time.sleep(1)
+    assert not ledger_foreground(), "Confirmed Back left the app open"
+    print("Back dismissed the picker, then the form, restored each tab and required a second press to exit.")
+
+
 def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
     dest = "/sdcard/Download/" + SAMPLE
-    print(adb("install", "-r", str(next(Path("build").glob("*.apk")))))
+    print(adb("install", "-r", "build/Ledger-One-App-0.1.1.apk"))
     # sys.boot_completed can be set before shared storage has finished mounting.
     for attempt in range(15):
         try:
@@ -84,6 +122,7 @@ def main():
     launch()
     find("9,800")
     print("Reviewed payment was recorded once and persisted.")
+    navigation()
 
 
 if __name__ == "__main__":

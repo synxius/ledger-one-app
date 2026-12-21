@@ -13,7 +13,10 @@ public final class Alerts extends NotificationListenerService {
     private static final Set<String> PAY=new HashSet<>(Arrays.asList("com.google.android.apps.nbu.paisa.user","com.phonepe.app","net.one97.paytm","com.dreamplug.androidapp","com.msf.kbank.mobile","com.csam.icici.bank.imobile","com.axis.mobile","com.snapwork.hdfc","com.sbi.lotusintouch","com.amazon.mShop.android.shopping","com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge"));
     private static final Pattern CURRENCY=Pattern.compile("(?i)(₹|INR|Rs\\.?)\\s*:?\\s*[0-9]");
     private static final Pattern PAYMENT=Pattern.compile("(?i)\\b(debited|credited|spent|paid|withdrawn|sent|received|refunded|reversed|deducted|transferred|payment of|purchase of|debit of|credit of)\\b");
-    private static final Pattern SKIP=Pattern.compile("(?i)\\b(otp|verification code|one.time password|passcode|failed|pending|declined|scheduled|offer|reminder|due date|due on|will be|requested)\\b");
+    private static final Pattern SKIP=Pattern.compile("(?i)\\b(otp|verification code|one.time password|passcode|failed|unsuccessful|pending|declined|scheduled|offer|reminder|due date|due on|will be|requested|collect request|pre.approved)\\b");
+    static boolean matches(String message){
+        return CURRENCY.matcher(message).find()&&PAYMENT.matcher(message).find()&&!SKIP.matcher(message).find();
+    }
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         String pkg=sbn.getPackageName();
         boolean mail=MAIL.contains(pkg);
@@ -43,7 +46,7 @@ public final class Alerts extends NotificationListenerService {
     }
     static synchronized boolean capture(Context ctx,String raw,String source,boolean prompt){
         String message=raw.substring(0,Math.min(raw.length(),1600));
-        if(!CURRENCY.matcher(message).find()||!PAYMENT.matcher(message).find()||SKIP.matcher(message).find())return false;
+        if(!matches(message))return false;
         try{
             JSONArray all=events(ctx);
             String today=LocalDate.now().toString();
@@ -55,6 +58,8 @@ public final class Alerts extends NotificationListenerService {
             all.put(new JSONObject().put("id",UUID.randomUUID().toString()).put("date",today).put("source",source).put("text",message));
             new Store(ctx).write("inbox",all.toString());
             if(prompt){
+                String key="Bank SMS".equals(source)?"sms":"Email preview".equals(source)?"mail":"bank";
+                ctx.getSharedPreferences("options",0).edit().putLong(key+"Time",System.currentTimeMillis()).apply();
                 NotificationManager manager=ctx.getSystemService(NotificationManager.class);
                 manager.createNotificationChannel(new NotificationChannel("review","Payment suggestions",NotificationManager.IMPORTANCE_DEFAULT));
                 Intent intent=new Intent(ctx,MainActivity.class).setAction("review").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
