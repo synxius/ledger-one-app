@@ -394,7 +394,7 @@ function filterForm(exporting) {
       if (exporting) {
         const rows = matching(f);
         if (!rows.length) throw Error("No transactions in this range.");
-        const blob = makeWorkbook(db, rows, !!f.notes, !!f.totals);
+          const blob = makeWorkbook(db, rows, !!f.notes, !!f.totals, f);
         saveFile("LedgerOne-" + (f.from || "start") + "-" + (f.to || "latest") + ".xlsx", blob);
         sheet.close();
       } else {

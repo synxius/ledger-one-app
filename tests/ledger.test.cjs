@@ -69,3 +69,14 @@ test("payment parser rejects non-payments and flags duplicate candidates", () =>
   assert.equal(suggest(b, a).duplicate, true);
   assert.equal(suggest(b, a).trusted, false);
 });
+test("a date-filtered export never includes the portfolio even if every row matches", () => {
+  const { book, makeWorkbook, fflate } = require("./workbook.cjs");
+  const dump = (bytes) =>
+    Object.values(fflate.unzipSync(bytes)).map((file) => fflate.strFromU8(file)).join("");
+  const full = dump(makeWorkbook(book, book.tx));
+  assert.match(full, /Example deposit/);
+  assert.match(full, /Example private note/);
+  const filtered = dump(makeWorkbook(book, book.tx, false, true, { from: book.tx[0].date }));
+  assert.match(filtered, /Local market/);
+  assert.doesNotMatch(filtered, /Example deposit|Example private note|1234|10000/);
+});

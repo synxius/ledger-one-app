@@ -178,7 +178,7 @@ function readWorkbook(bytes) {
   return { book: checkBook(book), sourceRows };
 }
 
-function makeWorkbook(book, transactions, includeNotes = true, includeTotals = true) {
+function makeWorkbook(book, transactions, includeNotes = true, includeTotals = true, filters = {}) {
   const tables = new Map();
   const money = (n) => (n || 0) / 100;
   tables.set("Transactions", [
@@ -217,7 +217,8 @@ function makeWorkbook(book, transactions, includeNotes = true, includeTotals = t
         includeNotes ? t.reference || "" : "",
       ]),
   ]);
-  const full = transactions.length === book.tx.length;
+  const filtered = ["from", "to", "category", "account", "kind", "query"].some((k) => filters[k]);
+  const full = !filtered && transactions.length === book.tx.length;
   const names = new Set(transactions.flatMap((t) => [t.account, t.to]).filter(Boolean));
   tables.set("Accounts", [
     ["Name", "Type", "Opening (INR)", "Credit limit", "Spending cap", "Last four"],

@@ -1,27 +1,70 @@
-"""Install the preview on a disposable CI Android emulator and verify its first screen."""
+"""Run only on a disposable CI emulator. All test values are fictional."""
+import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-def adb(*args):
-    return subprocess.check_output(["adb",*args], text=True,timeout=45)
+PACKAGE = "app.ledgerone.mobile"
+SAMPLE = "Sample.xlsx"
 
-package="app.ledgerone.mobile"
-apk=next(Path("build").glob("*.apk"))
-print(adb("install","-r",str(apk)))
-print(adb("shell","am","start","-W","-n",package+"/.MainActivity"))
-for attempt in range(8):
-    time.sleep(3)
-    try:
-        adb("shell","uiautomator","dump","/sdcard/ledger.xml")
-        tree=ET.fromstring(adb("shell","cat","/sdcard/ledger.xml"))
-        labels=[n.get("text","")+" "+n.get("content-desc","") for n in tree.iter()]
-        if any("Import from Excel" in s for s in labels):
-            print("Ledger One opened successfully on the emulator.")
-            break
-    except (subprocess.SubprocessError,ET.ParseError):
-        continue
-else:
-    print(adb("shell","logcat","-d","-s","AndroidRuntime:E","chromium:E")[-4000:])
-    raise AssertionError("Could not find the import screen.")
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], text=True, timeout=45)
+
+
+def launch():
+    print(adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity"))
+
+
+def find(*targets, tap=False, attempts=5):
+    labels = []
+    for _ in range(attempts):
+        time.sleep(1.2)
+        try:
+            adb("shell", "uiautomator", "dump", "/sdcard/ledger.xml")
+            tree = ET.fromstring(adb("shell", "cat", "/sdcard/ledger.xml"))
+        except (subprocess.SubprocessError, ET.ParseError):
+            continue
+        labels = [(n.get("text", "") + " " + n.get("content-desc", "")).strip() for n in tree.iter()]
+        for target in targets:
+            for n, label in zip(tree.iter(), labels):
+                if target.lower() not in label.lower():
+                    continue
+                x, y, right, bottom = map(int, re.findall(r"-?\d+", n.get("bounds")))
+                if right <= x or bottom <= y:
+                    continue
+                if tap:
+                    adb("shell", "input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+                print("Found", target)
+                return target
+    print("Last screen", [s for s in labels if s])
+    print(adb("shell", "logcat", "-d", "-s", "AndroidRuntime:E", "chromium:E")[-2400:])
+    raise AssertionError(f"Could not find {targets}")
+
+
+def main():
+    sample = Path("build") / SAMPLE
+    subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
+    dest = "/sdcard/Download/" + SAMPLE
+    adb("push", str(sample), dest)
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+        "-d", "file://" + dest)
+    print(adb("install", "-r", str(next(Path("build").glob("*.apk")))))
+    launch()
+    find("Import from Excel", tap=True, attempts=8)
+    chosen = find(SAMPLE, "Show roots", "Show navigation drawer", "Downloads", tap=True)
+    if chosen != SAMPLE:
+        if chosen != "Downloads":
+            find("Downloads", tap=True)
+        find(SAMPLE, tap=True)
+    find("Use this ledger", tap=True)
+    find("9,850")
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    find("9,850")
+    print("Excel file picker, calculation, save and relaunch verified.")
+
+
+if __name__ == "__main__":
+    main()

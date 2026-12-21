@@ -302,7 +302,10 @@ function queueAlerts(list, show = false) {
       continue;
     record.id = uid();
     record.source = event.source || "Pasted alert";
-    if (!show && next.prefs.autoLog && record.trusted && event.source !== "Email preview") {
+    const approvedSource =
+      (event.source === "Bank SMS" && next.prefs.sms) ||
+      (event.source === "Payment notification" && next.prefs.bank);
+    if (!show && next.prefs.autoLog && record.trusted && approvedSource) {
       next.tx.unshift({ ...record, notes: "Recognized payment" });
     } else {
       next.pending.unshift(record);
