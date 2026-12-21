@@ -159,13 +159,15 @@ function txForm(id, preset = {}, alertId = "") {
       field("newcat", "New category") +
       "</div>" +
       field("date", "Date", t.date || iso(), "date", true) +
+      `<details class="txDetails" ${t.notes || t.claim || t.expected ? "open" : ""}><summary><span id="detailTitle"></span>${icon("ChevronDown")}</summary>` +
       '<div id="expected">' +
       amountField("expected", "Expected refund or reimbursement (₹)", t.expected || null) +
       "</div>" +
       '<div id="claim">' +
       field("claim", "Claim ID (optional)", t.claim) +
       "</div>" +
-      field("notes", "Notes", t.notes),
+      field("notes", "Notes", t.notes) +
+      "</details>",
     "Save transaction",
     (f) => {
       const amount = paisa(f.amount);
@@ -222,6 +224,11 @@ function txForm(id, preset = {}, alertId = "") {
     $("#destination").hidden = kindField.value !== "Transfer";
     $("#expected").hidden = kindField.value !== "Expense";
     $("#claim").hidden = !["Refund", "Reimbursement Received"].includes(kindField.value);
+    $("#detailTitle").textContent = !$("#expected").hidden
+      ? "Notes & expected refund"
+      : !$("#claim").hidden
+        ? "Notes & claim ID"
+        : "Add a note";
     $("#newcat").hidden = category.value !== "New category…";
   }
   kindField.onchange = () => {

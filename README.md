@@ -19,8 +19,16 @@ An offline personal finance tracker for India. Keep one INR ledger on your phone
 2. Tap **Start with an account** or **Import from Excel**. For an existing credit card balance enter the outstanding amount as a negative opening balance. An optional four-digit suffix helps match future alerts.
 3. Use **+** to log a purchase. Record a card bill as a transfer from your bank to the card to avoid counting the purchase twice.
 4. Tap the sliders on the home card. Pick a main figure, toggle sections, move them with the arrows, then tap **Save layout**.
-5. Try **More → Transaction detection → Try a sample payment**. You can ignore the suggestion. This works without any message permissions.
+5. Open **More → Transaction detection** and select **Test Kotak** or **Test ICICI** for a preview. These checks run without permissions and leave no transactions or pending suggestions.
 6. Under **More → Privacy & backups**, create a password-protected `.ldo` file before uninstalling or changing builds. Keep your password separately. The app has no password recovery service.
+
+## Navigation and updates
+
+On Android, Back dismisses the current picker and then the form. Use Back again to return to previously visited screens, including your last filters and scroll position. At Home, press Back twice within 2.5 seconds to close. Tap Home to return there directly. Search for accounts by name or last four digits and search for categories by name.
+
+**More → Check for updates** makes a manual request to GitHub for published releases, including alpha versions. If a newer Android release is available, **Download update** opens the APK in your browser. Open the download and choose **Update**. If Android requests an uninstall, stop and check that you have a backup and the correct signing key. The first alpha requires a one-time download from [Releases](https://github.com/synxius/ledger-one-app/releases).
+
+The Android build now declares Internet permission for this user-initiated version check. The check sends a fixed GitHub API request with no financial data, account details or message content. GitHub can see normal connection information such as your IP address. The ledger interface blocks network loading, works offline and makes no background update checks. Repository, release notes and APK links open outside the ledger.
 
 ## What you can track
 
@@ -40,11 +48,21 @@ An offline personal finance tracker for India. Keep one INR ledger on your phone
 
 ## Alerts and privacy
 
+### Test on Android
+
+1. Under **More → Accounts**, add the last four digits to each bank account and card you want to match. Use a separate entry for each card.
+2. Open **More → Transaction detection**, keep **Always ask**, then turn on **New bank SMS** and/or **Email previews**. Grant the permissions Android offers. Allow notifications from Ledger One if you want to see review prompts.
+3. For email, make sure your supported mail app displays the amount and debit or credit text in its notifications. Optional **Bank & payment apps** can pick up eligible payment notifications separately.
+4. **Ready** means the source is enabled and permission has been granted. **Needs access** leads to Android settings. Some installations restrict SMS or notification access. Use sharing or paste if a source is unavailable.
+5. Run **Test Kotak** and **Test ICICI** for synthetic samples. Then wait for a genuine alert from your next normal transaction. Return to the detection screen to check **Last match** and **Review inbox**. A last match records when the device filter accepted a candidate. Duplicates can be suppressed. Verify the date, amount, account and category before saving.
+
+### Data handling
+
 - Detection is opt-in. Android can process new SMS and eligible bank, payment or mail notification previews. It does not log in to email or read historic inboxes. Notification access is broad. Enable it only if you are comfortable with that permission. Availability varies by device, installer and notification settings. You can also paste an alert or share text to the app.
 - Android queues matching message snippets locally until processed when the app opens or resumes. The review inbox holds extracted suggestions. Amounts, merchant names, dates and categories may be wrong. The proposed date is the day the alert was received. Check matches against your account.
 - **Always ask** is the default. Optional auto-logging is limited to recognized expenses from enabled SMS or payment notifications with a prior merchant match, a unique account suffix, a reference and no detected duplicate. Sender identity is not verified. Keep review enabled when testing. Shared text and email previews require review.
 - iOS supports pasted text and the **Review a payment alert** Shortcuts action. No background mailbox or SMS access is required.
-- Android uses a Keystore-backed AES-GCM key for local files and requests no Internet permission. iOS uses complete file protection. Device authentication is optional. A single local recovery copy can be updated on the first save each day. Clearing storage or uninstalling can remove all local data. Portable backups use PBKDF2-SHA256 and AES-GCM.
+- Android uses a Keystore-backed AES-GCM key for local files. iOS uses complete file protection. Device authentication is optional. A single local recovery copy can be updated on the first save each day. Clearing storage or uninstalling can remove all local data. Portable backups use PBKDF2-SHA256 and AES-GCM.
 - This is experimental software. Verify your balances. Use fictional examples in issues and pull requests and keep financial records, alert contents, passwords and signing keys private.
 
 ## Build and test
@@ -60,7 +78,7 @@ sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 python3 android/build.py
 ```
 
-The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.0.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.1.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
 
 ### iOS
 

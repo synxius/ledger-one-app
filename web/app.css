@@ -653,6 +653,9 @@ body:has(dialog[open]) {
   background: var(--panel);
   color: var(--soft);
 }
+#chooser:has(.choiceSearch) .options {
+  min-height: min(235px, 37dvh);
+}
 .choiceSearch:focus-within {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -797,6 +800,34 @@ input:checked:before {
 }
 form button[type="submit"] {
   margin-top: 20px;
+}
+.pill + .secondary,
+.secondary + .secondary {
+  margin-top: 10px;
+}
+.actions > .secondary {
+  margin-top: 0;
+}
+.txDetails summary {
+  display: flex;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0 6px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.txDetails summary::-webkit-details-marker {
+  display: none;
+}
+.txDetails[open] summary svg {
+  transform: rotate(180deg);
+}
+.txDetails + button[type="submit"] {
+  margin-top: 10px;
 }
 .notice {
   padding: 15px;

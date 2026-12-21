@@ -211,8 +211,8 @@ function openChoices(select) {
   draw();
   chooser.showModal();
   const selected = list.querySelector('[aria-pressed="true"]');
-  if (selected && selected.offsetTop > list.clientHeight)
-    list.scrollTop = selected.offsetTop - list.clientHeight / 2;
+  if (selected && selected.offsetTop + selected.offsetHeight > list.clientHeight)
+    list.scrollTop = Math.max(0, selected.offsetTop - (selected.offsetHeight + 3) * 3);
 }
 chooser.addEventListener("close", () => {
   if (!chooser.open) chooser.replaceChildren();

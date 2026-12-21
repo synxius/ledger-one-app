@@ -81,6 +81,44 @@ def navigation():
     print("Back dismissed the picker, then the form, restored each tab and required a second press to exit.")
 
 
+def sms_delivery():
+    """Exercise the normal permission prompts on an emulator, never a personal phone."""
+    if adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        return
+    launch()
+    find("More", tap=True)
+    try:
+        find("Transaction detection", tap=True, attempts=2)
+    except AssertionError:
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+        adb("shell", "input", "swipe", str(width//2), str(height*3//4),
+            str(width//2), str(height//3), "450")
+        find("Transaction detection", tap=True)
+    find("New bank SMS", tap=True)
+    find("Continue", tap=True)
+    for _ in range(3):
+        choice = find("Allow", "Ready", "Needs access")
+        if choice != "Allow":
+            break
+        find("Allow", tap=True)
+    if choice == "Needs access":
+        print("SMS access unavailable on this image. No live delivery test.")
+        return
+    assert choice == "Ready"
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(1)
+    adb("emu", "sms", "send", "5550200",
+        "Rs. 245.00 debited from Kotak Bank A/c XX1234 to Blue Fig Cafe via UPI. Ref 100000000001")
+    adb("emu", "sms", "send", "5550201",
+        "ICICI Bank Acct XX5678 debited for INR 860.00 at Sample Market on 05 Jan. UPI Ref No 100000000002")
+    time.sleep(4)
+    launch()
+    find("Review inbox", tap=True)
+    find("Blue Fig Cafe")
+    find("Sample Market")
+    print("Kotak and ICICI synthetic SMS arrived in the review inbox through Android.")
+
+
 def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
@@ -123,6 +161,7 @@ def main():
     find("9,800")
     print("Reviewed payment was recorded once and persisted.")
     navigation()
+    sms_delivery()
 
 
 if __name__ == "__main__":
