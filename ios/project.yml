@@ -1,0 +1,33 @@
+name: LedgerOne
+options:
+  bundleIdPrefix: app.ledgerone
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  LedgerOne:
+    type: application
+    platform: iOS
+    sources:
+      - path: LedgerOne.swift
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.ledgerone.mobile
+        PRODUCT_NAME: LedgerOne
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Ledger One App
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock your local ledger.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  LedgerOne:
+    build:
+      targets:
+        LedgerOne: all

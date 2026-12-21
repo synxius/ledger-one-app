@@ -13,10 +13,15 @@ jobs:
           persist-credentials: false
       - name: Ledger and payment rules
         run: node --test tests/ledger.test.cjs
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - name: Compile and verify the test APK
-        run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
-          JAVA_HOME="$JAVA_HOME_17_X64" python3 android/build.py
+        run: python3 android/build.py
       - name: Enable emulator acceleration on the runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-ledger-kvm.rules
@@ -29,3 +34,19 @@ jobs:
           target: default
           arch: x86_64
           script: python3 tests/android_smoke.py
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build iOS Simulator app
+        working-directory: ios
+        run: xcodebuild -project LedgerOne.xcodeproj -scheme LedgerOne -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
