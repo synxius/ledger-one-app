@@ -80,3 +80,36 @@ test("a date-filtered export never includes the portfolio even if every row matc
   assert.match(filtered, /Local market/);
   assert.doesNotMatch(filtered, /Example deposit|Example private note|1234|10000/);
 });
+test("new lending and borrowing affect cash unless already in the opening balance", () => {
+  let fields, save;
+  const host = {
+    crypto: webcrypto,
+    structuredClone,
+    document: { addEventListener() {} },
+    sheet: { addEventListener() {}, close() {} },
+    esc: String,
+    render() {},
+    notify() {},
+    persist(next) { host.db = next; },
+    db: newBook(),
+  };
+  host.db.accounts.push({ name: "Savings", opening: 50000 });
+  for (const file of ["model.js", "forms.js"]) {
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web", file), "utf8"), host);
+  }
+  host.form = (_, body, label, submit) => {
+    fields = body;
+    save = submit;
+  };
+  host.loanForm();
+  assert.match(fields, /name="opening"/);
+  assert.doesNotMatch(fields, /name="opening" checked/);
+  const loan = { name: "Example", amount: "100", date: "2026-04-01", account: "Savings" };
+  const balance = () => summarize(checkBook(host.db), "2026-04").cash;
+  save({ ...loan, direction: "I lent" });
+  assert.equal(balance(), 40000);
+  save({ ...loan, direction: "I borrowed", amount: "70" });
+  assert.equal(balance(), 47000);
+  save({ ...loan, direction: "I lent", opening: "on" });
+  assert.equal(balance(), 47000);
+});

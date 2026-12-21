@@ -269,6 +269,7 @@ function loanForm() {
       check(
         "opening",
         "Balance already includes this loan",
+        false,
         "Use for an advance made before you started tracking.",
       ),
     "Save loan",
