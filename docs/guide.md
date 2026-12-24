@@ -2,9 +2,9 @@
 
 Ledger One keeps a personal INR ledger on your phone. Start with a single account and one expense. You can add other accounts or turn on detection later.
 
-[Get started](#get-started) · [Transactions](#transactions) · [Email filters](#choose-email-sources) · [Payment detection](#payment-detection) · [Investments](#update-investments) · [Reminders](#reminders) · [Backups](#backups-and-excel) · [Updates](#updates)
+[Get started](#get-started) · [Transactions](#transactions) · [Email accounts](#choose-email-sources) · [Payment detection](#payment-detection) · [Investments](#update-investments) · [Reminders](#reminders) · [Backups](#backups-and-excel) · [Updates](#updates)
 
-> This guide follows the 0.1.4 source. Public test releases can be older. Check the version at the bottom of **More**. Email filters and update alerts first appear in 0.1.4.
+> This guide follows the 0.1.4 source. Public test releases can be older. Check the version at the bottom of **More**. Email accounts and update alerts first appear in 0.1.4.
 
 ## Get started
 
@@ -34,27 +34,34 @@ Set spending targets under **More → Category budgets**. Select a month and vie
 
 ### Android
 
-Ledger One uses incoming notification previews from Gmail, Outlook, Samsung Email, Thunderbird and K-9 Mail. There is no mailbox sign-in or scan of historical email.
+Go to **More → Transaction detection → Email accounts**. Choose the email address where you receive transactions. A single Gmail app can contain several different inboxes.
 
-1. Go to **More → Transaction detection → Email filters**. You can prepare rules before enabling access. If **Email previews** is already on, existing detection continues until you save changes.
-2. Expand **Mail apps** and keep the apps you use. For a specific account, turn on **Only selected inboxes**. Type the receiving address and press **+**. Repeat for another inbox.
-3. Turn on **Only selected senders** to limit matches to the bank addresses you enter. If the notification shows only a display name, you can enter that exact title. A title can be imitated, so check every suggested payment.
-4. Tap **Save filters**. Turn on **Email previews** if needed, review the access disclosure and confirm. Android notification access may expose sensitive notifications. If Android restricts access, leave it off and use **Paste an alert**.
-5. With previews enabled, leave an individual mail notification visible and tap **Choose from notifications** inside **Email filters**. Pick an inbox or sender to add it. Repeat for other choices, then save. The picker reads the visible headers on request. It never lists message bodies.
+1. Tap **Choose Google account**. Android shows the Google accounts available to your profile. Choose the account to track. Repeat to add another. You can also type a **receiving email address** and tap **+**, including an address used by another supported mail app.
+2. Check the displayed list. Tap **×** on any address you do not want. Keep **Track email transactions** on and tap **Save accounts**. Removing all addresses turns email tracking off.
+3. If you are comfortable allowing Android notification access, grant it when prompted. If the phone restricts access, leave it off. You can still use manual entry, Share or Paste.
+4. Open **Review inbox** after receiving a new payment email. Check the amount and account before saving.
 
-<p><img src="email-filters.png" width="285" alt="Choosing one personal inbox and a bank sender in Email filters"></p>
+<img src="email-filters.png" width="285" alt="Email accounts with one selected receiving inbox and the Google account picker button">
 
-**Example.** You receive bank alerts in both work and personal Gmail accounts. Select only `personal@example.org` as the inbox and `alerts@bank.example` as the sender. A preview must match both. Within a single list, any saved entry can match. Matching ignores letter case. Remove an entry with ×, or turn the corresponding switch off to remove that restriction.
+**Example.** Suppose Gmail has both a personal account and a work account, and your bank sends the same alert to both.
 
-**Getting no suggestions?** Some mail apps hide the account or sender, combine messages or show a subject as the title. If a required field is missing, Ledger One skips the preview. A sender address in the message body cannot satisfy a sender filter. Only use a title you recognize. Share or paste a single alert if necessary. Changes apply to new previews and leave previous suggestions and transactions intact.
+| Inbox shown on the email notification | With only `personal@example.org` selected |
+| --- | --- |
+| `personal@example.org` | Eligible for review if the text describes a payment |
+| `work@example.org` | Ignored |
+| Hidden, missing or ambiguous | Ignored |
+
+Ledger One checks the receiving account label exposed by Android. It never uses the sender, subject or message text to infer which inbox received a payment. Matching ignores letter case and surrounding spaces. Add aliases separately. The account picker does not grant access to your mailbox.
+
+**No suggestion?** Gmail, Outlook, Samsung Email, Thunderbird and K-9 Mail can show different amounts of information. Selecting an address cannot make the mail app expose it. Grouped summaries and previews with no identifiable inbox are skipped. The app works from new notifications and never scans old emails. On upgrading from earlier versions, select your accounts before email tracking resumes.
 
 ### iPhone
 
-For an iOS test build, use **Shortcuts → Automation → Email**. Set **Sender** and **Account** before passing the payment text to **Review a payment alert**. Test the automation and review the suggestion in Ledger One. See [Apple’s communication triggers](https://support.apple.com/guide/shortcuts/apdd711f9dff/ios). You can also paste a single payment message in Ledger One.
+In an iOS test build, add the receiving address under **More → Transaction detection → Email accounts**. In **Shortcuts → Automation → Email**, set **Account** to that same inbox. Use **Review a transaction email** with the receiving address and payment text. Use a separate automation for each account. Ledger One can only match the address passed by the automation. Choose the email action for email workflows because the generic **Review a payment alert** action is for manually supplied text. See [Apple’s communication triggers](https://support.apple.com/guide/shortcuts/apdd711f9dff/ios).
 
 ## Payment detection
 
-- In **More → Transaction detection**, start with **Always ask**. Turn on only the sources you need. Email filters leave bank SMS, payment app notifications, pasted alerts and shared text independent.
+- In **More → Transaction detection**, start with **Always ask**. Turn on only the sources you need. Email account settings leave bank SMS, payment app notifications, pasted alerts and shared text independent.
 - Tap **Test Kotak** or **Test ICICI** to check parsing with fictional details. These samples do not save a transaction or test delivery permissions.
 - For a live check, wait for your next ordinary payment notification. The preview needs an amount and wording such as “debited” or “paid”. Check **Last match** and open **Review inbox**. **Ready** means the app has permission.
 - Confirm the merchant, amount, date, account and category. Use **Edit details**, **Log payment** or **Ignore**. Check for duplicates when an SMS and an email describe the same purchase. Email suggestions always need your confirmation.

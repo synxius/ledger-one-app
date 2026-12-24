@@ -1,6 +1,7 @@
 package app.ledgerone.mobile;
 
 import android.Manifest;
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.app.NotificationManager;
@@ -21,7 +22,8 @@ import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String HOME="https://ledger.invalid/index.html";
-    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44,REMINDER=45,RELEASE=46;
+    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44,REMINDER=45,RELEASE=46,GOOGLE_ACCOUNT=47;
+    private final java.util.concurrent.atomic.AtomicReference<String> selectedInbox=new java.util.concurrent.atomic.AtomicReference<>("");
     private volatile String reminderTarget="";
     private boolean testRequested;
     private static final String EXCEL="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -249,6 +251,16 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int status,Intent result){
         super.onActivityResult(code,status,result);
+        if(code==GOOGLE_ACCOUNT){
+            if(status==RESULT_OK && result!=null){
+                String name=MailRule.address(result.getStringExtra(AccountManager.KEY_ACCOUNT_NAME));
+                if(!name.isEmpty() && "com.google".equals(result.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE))){
+                    selectedInbox.set(name);
+                    script("receiveSelectedInbox()");
+                }else toast("No Google address was returned. Enter your receiving address manually.");
+            }
+            return;
+        }
         Uri uri=status==RESULT_OK&&result!=null?result.getData():null;
         if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
         if(code==OPEN&&picker!=null){
@@ -343,7 +355,21 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean matchesAlert(String message){return Alerts.matches(message);}
-        @JavascriptInterface public String mailChoices(){return unlocked?Alerts.choices():"[]";}
+        @JavascriptInterface public String takeSelectedInbox(){
+            return unlocked?selectedInbox.getAndSet(""):"";
+        }
+        @JavascriptInterface public void chooseGoogleAccount(){
+            runOnUiThread(()->{
+                if(!unlocked||!resumed||isFinishing())return;
+                try{
+                    Intent chooser=AccountManager.newChooseAccountIntent(null,null,new String[]{"com.google"},
+                        "Select the Gmail inbox to track in Ledger One",null,null,null);
+                    startActivityForResult(chooser,GOOGLE_ACCOUNT);
+                }catch(ActivityNotFoundException|SecurityException e){
+                    toast("Google account picker unavailable. Enter the receiving address manually.");
+                }
+            });
+        }
         @JavascriptInterface public String access(){
             if(!unlocked)return "{}";
             NotificationManager nm=getSystemService(NotificationManager.class);

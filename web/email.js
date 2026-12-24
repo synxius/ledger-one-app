@@ -1,179 +1,141 @@
 "use strict";
-const mailApps = [
-  ["com.google.android.gm", "Gmail"],
-  ["com.microsoft.office.outlook", "Outlook"],
-  ["com.samsung.android.email.provider", "Samsung Email"],
-  ["net.thunderbird.android", "Thunderbird"],
-  ["com.fsck.k9", "K-9 Mail"],
-];
-function mailSummary() {
-  const r = db.prefs.mailRules || {};
-  const count = (arr, name) =>
-    arr ? arr.length + " " + name + (arr.length === 1 ? "" : name === "inbox" ? "es" : "s") : "";
+// The receiving inbox is the only mail identity. Never infer it from sender or content.
+function normalizeInbox(value) {
+  const address = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return address.length <= 254 && /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(address) ? address : "";
+}
+function selectedInboxes(prefs) {
+  const list = Array.isArray(prefs.mailAccounts) ? prefs.mailAccounts : [];
+  return [...new Set(list.map(normalizeInbox).filter(Boolean))];
+}
+function acceptsEmail(prefs, event) {
   return (
-    [count(r.apps, "app"), count(r.inboxes, "inbox"), count(r.senders, "sender")]
-      .filter(Boolean)
-      .join(" · ") || "All supported inboxes and senders"
+    event.source !== "Email preview" ||
+    (prefs.mail === true && selectedInboxes(prefs).includes(normalizeInbox(event.inbox)))
   );
 }
-function mailEntry(raw, key) {
-  const item = raw.trim();
-  if (!item || item.length > 254 || /[\r\n<>]/.test(item))
-    throw Error("Enter one address or notification title at a time.");
-  if (key === "inboxes" || item.includes("@")) {
-    if (!/^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/.test(item))
-      throw Error("Enter a complete email address.");
-    return item.toLowerCase();
-  }
-  if (item.length > 120) throw Error("Choose a shorter notification title.");
-  return item;
+function emailAccountRow(access) {
+  const count = selectedInboxes(db.prefs).length;
+  const active = db.prefs.mail && count > 0;
+  const status = active
+    ? ios
+      ? "On"
+      : access.mail
+        ? '<b class="positive">Ready</b>'
+        : "Needs access"
+    : "Off";
+  const subtitle = count
+    ? count + " receiving " + (count === 1 ? "inbox" : "inboxes")
+    : android
+      ? "Choose a Gmail account or enter your email"
+      : "Enter the inbox used by your Shortcut";
+  const last =
+    active && access.mailTime
+      ? " · Last match " + new Date(access.mailTime).toLocaleDateString("en-IN")
+      : "";
+  return row("emailAccounts", "Inbox", "Email accounts", subtitle + last, status, 4);
 }
-function emailFilters(enable = false) {
-  const current = db.prefs.mailRules || {};
-  const values = { inboxes: [...(current.inboxes || [])], senders: [...(current.senders || [])] };
-  function group(key, title, sub, placeholder) {
-    return `<div class="mailGroup">${check(key, title, !!current[key], sub)}
-      <div id="${key}Panel">
-       <div class="mailTags"></div>
-       <div class="mailAdd"><input type="text" aria-label="${esc(title)} entry" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="${placeholder}">
-       ${circle("mailAdd:" + key, "Plus", "Add " + (key === "senders" ? "sender" : "inbox"), "em")}</div>
-      </div></div>`;
-  }
+function receiveSelectedInbox() {
+  if (!android || !unlocked) return;
+  const address = Android.takeSelectedInbox?.();
+  if (!address) return;
+  if (!sheet.open || !sheet.querySelector("#mailList")) emailAccounts();
+  sheet.querySelector("#mailList").addInbox(address);
+}
+function emailAccounts() {
+  const addresses = selectedInboxes(db.prefs);
+  const access = android ? JSON.parse(Android.access()) : {};
+  const wasActive = !!(db.prefs.mail && addresses.length);
   form(
-    "Email filters",
-    "<p>Choose which new email previews can reach your review inbox. Every enabled filter must match.</p>" +
-      (enable
-        ? '<div class="notice">Android notification access can expose sensitive notifications, even while Ledger One is closed. Matching previews are queued in encrypted local storage for review. You can turn this off at any time. Keep restricted access off if Android warns you.</div>'
-        : "") +
-      '<details class="txDetails"><summary><span id="mailAppCount">Mail apps</span>' +
-      icon("ChevronDown") +
-      "</summary>" +
-      mailApps
-        .map(([pkg, name], i) => check("app" + i, name, !current.apps || current.apps.includes(pkg)))
-        .join("") +
-      "</details>" +
-      group("inboxes", "Only selected inboxes", "Your receiving email addresses", "me@example.com") +
-      group(
-        "senders",
-        "Only selected senders",
-        "Sender address or exact notification title",
-        "alerts@example.com",
+    "Email accounts",
+    "<p>Choose the inboxes that receive your transaction emails. Mail sent to any other account is ignored.</p>" +
+      (android ? button("chooseGoogle", icon("Plus") + "Choose Google account", "pill") : "") +
+      '<div id="mailList" class="mailTags" aria-live="polite"></div>' +
+      '<div class="mailAdd"><input type="text" inputmode="email" aria-label="Receiving email address" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="254" placeholder="Receiving email address">' +
+      circle("addInbox", "Plus", "Add email address", "em") +
+      "</div>" +
+      '<div class="mailError" role="alert"></div>' +
+      check(
+        "enabled",
+        "Track email transactions",
+        wasActive || !addresses.length,
+        "Only the accounts listed above",
       ) +
-      (db.prefs.mail && JSON.parse(Android.access()).mail
-        ? button("mailChoices", icon("Inbox") + "Choose from notifications", "secondary")
-        : "") +
-      "<p>Hidden details won’t match. Some apps show a name instead of an address. Titles can be imitated. Verify each payment before saving.</p>" +
-      (!db.prefs.mail && !enable
-        ? "<small>These filters take effect when you turn on Email previews.</small>"
-        : "") +
-      '<p class="mailState" aria-live="polite"></p>',
-    enable ? "Enable email previews" : "Save filters",
+      '<div class="notice">If a notification hides the receiving address, it is skipped. The bank’s sender address never counts as a match.</div>' +
+      (android
+        ? "<p>Android notification access can expose sensitive notifications even when Ledger One is closed. Matching previews are encrypted on this phone and require review. Leave access off if Android warns you.</p>"
+        : "<p>In Shortcuts, select the same receiving account for your Email automation and use Review a transaction email.</p>"),
+    "Save accounts",
     (f) => {
-      const rules = {};
-      const apps = mailApps.filter((_, i) => f["app" + i]).map(([pkg]) => pkg);
-      if (!apps.length) throw Error("Choose at least one mail app.");
-      if (apps.length !== mailApps.length) rules.apps = apps;
-      for (const key of Object.keys(values)) {
-        if (!f[key]) continue;
-        appendEntry(key);
-        if (!values[key].length)
-          throw Error(key === "inboxes" ? "Add at least one inbox." : "Add at least one sender.");
-        rules[key] = values[key];
+      if (input.value.trim() && !add(input.value)) return;
+      if (f.enabled && !addresses.length) {
+        showError("Choose a Google account or enter the email address that receives your bank alerts.");
+        return;
       }
+      const changed = JSON.stringify(selectedInboxes(db.prefs)) !== JSON.stringify(addresses);
       change(
         (b) => {
-          b.prefs.mailRules = rules;
-          if (enable) b.prefs.mail = true;
+          b.prefs.mailAccounts = [...addresses];
+          b.prefs.mail = !!f.enabled && addresses.length > 0;
+          delete b.prefs.mailRules;
         },
-        enable ? "" : "Email filters saved",
+        f.enabled ? "Email accounts saved" : "Email tracking off",
       );
-      if (enable) Android.permission("mail");
+      if (android && f.enabled && (!wasActive || !access.mail || (changed && !access.notify)))
+        Android.permission("mail");
     },
   );
-  const el = sheet.querySelector("form");
-  function panel(key) {
-    return el.querySelector("#" + key + "Panel");
+  const list = sheet.querySelector("#mailList");
+  const input = sheet.querySelector(".mailAdd input");
+  const error = sheet.querySelector(".mailError");
+  const enabled = sheet.querySelector("[name=enabled]");
+  function showError(text) {
+    error.textContent = text;
+    error.scrollIntoView({ block: "nearest" });
   }
   function paint() {
-    const selected = mailApps.filter((_, i) => el.elements["app" + i].checked).length;
-    el.querySelector("#mailAppCount").textContent = "Mail apps · " + selected + " of " + mailApps.length;
-    let limited = selected !== mailApps.length;
-    for (const key of Object.keys(values)) {
-      const box = panel(key);
-      box.hidden = !el.elements[key].checked;
-      limited ||= !box.hidden;
-      const tags = box.querySelector(".mailTags");
-      tags.innerHTML = values[key]
-        .map((value, i) =>
-          button(
-            "mailRemove:" + key + ":" + i,
-            esc(value) + icon("X"),
-            "chip selected",
-            "Remove " + value,
-          ),
+    list.innerHTML =
+      addresses
+        .map((address, i) =>
+          button("removeInbox:" + i, esc(address) + icon("X"), "chip selected", "Remove " + address),
         )
-        .join("");
-    }
-    el.querySelector(".mailState").textContent = limited
-      ? "Only matching payments will appear in your review inbox."
-      : "All supported mail apps, inboxes and senders are included.";
+        .join("") || "<small>No inbox selected. Email tracking stays off.</small>";
   }
-  function appendEntry(key, provided) {
-    const input = panel(key).querySelector("input");
-    if (!provided && !input.value.trim()) return;
-    const value = mailEntry(provided || input.value, key);
-    if (!values[key].some((v) => v.toLowerCase() === value.toLowerCase())) values[key].push(value);
-    el.elements[key].checked = true;
-    if (!provided) input.value = "";
+  function add(raw) {
+    const value = normalizeInbox(raw);
+    if (!value) {
+      showError("Enter one complete receiving email address.");
+      return false;
+    }
+    error.textContent = "";
+    if (!addresses.includes(value)) addresses.push(value);
+    if (raw === input.value) input.value = "";
     paint();
+    return true;
   }
-  el.onchange = paint;
-  el.onkeydown = (e) => {
-    if (e.key !== "Enter" || !e.target.closest(".mailAdd")) return;
-    e.preventDefault();
-    try {
-      appendEntry(e.target.closest("#inboxesPanel") ? "inboxes" : "senders");
-    } catch (error) {
-      fail(error);
-    }
+  list.addInbox = (raw) => {
+    if (add(raw)) enabled.checked = true;
   };
-  el.addEntry = appendEntry;
-  el.dropEntry = (key, i) => {
-    values[key].splice(i, 1);
+  list.appendTyped = () => list.addInbox(input.value);
+  list.removeInbox = (i) => {
+    addresses.splice(i, 1);
+    if (!addresses.length) enabled.checked = false;
     paint();
   };
-  el.chooseHeaders = () => {
-    const headers = JSON.parse(Android.mailChoices());
-    const options = [];
-    let html =
-      "<p>Only visible mail notification titles and inbox addresses are listed. Tap one to add it to your filters.</p>";
-    for (const [key, prop, title] of [
-      ["inboxes", "inbox", "Inboxes"],
-      ["senders", "sender", "Senders or titles"],
-    ]) {
-      const unique = [...new Set(headers.map((h) => h[prop]).filter(Boolean))];
-      if (unique.length) html += heading(title);
-      for (const name of unique) {
-        const index = options.push([key, name]) - 1;
-        html += row("useHeader:" + index, "Plus", name);
-      }
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      list.appendTyped();
     }
-    if (!options.length)
-      html +=
-        "<p>No matching headers visible. Leave an individual email notification open in the notification shade, or type an address manually.</p>";
-    modal("Visible email details", html + button("close", "Back to filters", "secondary"));
-    sheet.querySelector(".sheettitle").useHeader = (i) => {
-      const item = options[i];
-      dismissSheet();
-      appendEntry(...item);
-    };
+  };
+  input.oninput = () => {
+    error.textContent = "";
   };
   paint();
 }
 Object.assign(actions, {
-  emailFilters: () => emailFilters(),
-  mailAdd: (key) => sheet.querySelector("form").addEntry(key),
-  mailRemove: (key) => sheet.querySelector("form").dropEntry(...key.split(":")),
-  mailChoices: () => sheet.querySelector("form").chooseHeaders(),
-  useHeader: (i) => sheet.querySelector(".sheettitle").useHeader(i),
+  emailAccounts,
+  chooseGoogle: () => Android.chooseGoogleAccount(),
+  addInbox: () => sheet.querySelector("#mailList").appendTyped(),
+  removeInbox: (index) => sheet.querySelector("#mailList").removeInbox(Number(index)),
 });

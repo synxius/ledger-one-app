@@ -1048,14 +1048,8 @@ body.ios main {
 .chip + [data-do="updateValues"] {
   margin: 16px 0;
 }
-.mailGroup {
-  padding: 4px 0 12px;
-  border-top: 1px solid var(--line);
-}
-.mailGroup .check {
-  margin: 8px 0;
-}
 .mailTags {
+  margin: 16px 0;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1086,9 +1080,10 @@ body.ios main {
   color: var(--panel);
   flex: none;
 }
-.mailState {
-  font-weight: 600;
-  color: var(--accent);
+.mailError {
+  font-size: 14px;
+  color: var(--warn);
+  margin: 6px 0;
 }
 .section > .link:last-child {
   width: 100%;

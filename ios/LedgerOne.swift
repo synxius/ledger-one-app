@@ -210,7 +210,7 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
     @Published var notice: String?
     var filename = ""
     var fileType = UTType.data
-    var alerts: [String] = []
+    var alerts: [[String:String]] = []
     private var ready = false
     private var authenticating = false
     private var context: LAContext?
@@ -300,9 +300,9 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
             invoke("openReminder(target)", ["target":target])
         }
         guard !locked, ready, !alerts.isEmpty else { return }
-        let batch = alerts.map { ["text":$0,"source":"Shortcuts"] }
+        let batch = alerts
         alerts.removeAll()
-        invoke("queueAlerts(batch); navigate('inbox')",["batch":batch])
+        invoke("const allowed = batch.filter(event => acceptsEmail(db.prefs, event)); if (allowed.length) { queueAlerts(allowed); navigate('inbox'); }",["batch":batch])
     }
     func read(_ key: String) throws -> String {
         let url = directory.appendingPathComponent(key)
@@ -397,7 +397,20 @@ struct ReviewPaymentIntent: AppIntent {
     static var openAppWhenRun: Bool = true
     @Parameter(title:"Alert text") var text: String
     @MainActor func perform() async throws -> some IntentResult {
-        PhoneLedger.shared.alerts.append(String(text.prefix(1600)))
+        PhoneLedger.shared.alerts.append(["text":String(text.prefix(1600)), "source":"Shortcuts"])
+        PhoneLedger.shared.flushAlerts()
+        return .result()
+    }
+}
+
+struct ReviewEmailIntent: AppIntent {
+    static var title: LocalizedStringResource = "Review a transaction email"
+    static var openAppWhenRun: Bool = true
+    @Parameter(title:"Receiving email address") var inbox: String
+    @Parameter(title:"Payment text") var text: String
+    @MainActor func perform() async throws -> some IntentResult {
+        guard inbox.count <= 254 else { return .result() }
+        PhoneLedger.shared.alerts.append(["text":String(text.prefix(1600)),"source":"Email preview","inbox":inbox])
         PhoneLedger.shared.flushAlerts()
         return .result()
     }

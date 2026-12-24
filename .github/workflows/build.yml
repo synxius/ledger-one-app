@@ -65,7 +65,8 @@ jobs:
           script: python3 tests/android_smoke.py
 
   ios:
-    runs-on: macos-26
+    # Use the standard Intel pool while the arm64 pool has extended queues.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -78,4 +79,9 @@ jobs:
           xcodegen generate
       - name: Build iOS Simulator app
         working-directory: ios
-        run: xcodebuild -project LedgerOne.xcodeproj -scheme LedgerOne -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          test -n "$xcode"
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -project LedgerOne.xcodeproj -scheme LedgerOne -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build

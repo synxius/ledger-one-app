@@ -9,56 +9,25 @@ import java.util.regex.Pattern;
 import org.json.*;
 
 public final class Alerts extends NotificationListenerService {
-    private static volatile Alerts connected;
     private static MailRule mailRule;
-    @Override public void onListenerConnected(){ connected=this; }
-    @Override public void onListenerDisconnected(){ if(connected==this)connected=null; }
-    @Override public void onDestroy(){ if(connected==this)connected=null; super.onDestroy(); }
-
-    private static Set<String> restriction(JSONObject rules,String name)throws JSONException{
-        if(!rules.has(name))return null;
-        JSONArray entries=rules.getJSONArray(name);
-        Set<String> values=new HashSet<>();
-        for(int i=0;i<entries.length();i++)values.add(MailRule.key(entries.getString(i)));
-        return values;
-    }
-    private static MailRule parseRules(JSONObject rules)throws JSONException{
-        return new MailRule(restriction(rules,"apps"),restriction(rules,"inboxes"),restriction(rules,"senders"));
-    }
     static synchronized void refreshRules(JSONObject settings){
-        try{
-            mailRule=settings.optBoolean("mail")?parseRules(settings.has("mailRules")
-                ?settings.getJSONObject("mailRules"):new JSONObject()):null;
-        }catch(JSONException bad){mailRule=null;}
+        List<String> accounts=new ArrayList<>();
+        JSONArray ids=settings.optJSONArray("mailAccounts");
+        if(settings.optBoolean("mail")&&ids!=null){
+            for(int i=0;i<ids.length();i++)accounts.add(ids.optString(i,""));
+        }
+        mailRule=new MailRule(accounts);
     }
-    private static synchronized boolean eligible(Context ctx,String pkg,String inbox,String title){
+    private static synchronized boolean eligible(Context ctx,String pkg,String inbox){
+        if(inbox.isEmpty())return false;
         try{
             if(mailRule==null)refreshRules(new JSONObject(new Store(ctx).read("ledger")).getJSONObject("prefs"));
-            return mailRule!=null&&mailRule.accepts(pkg,inbox,title);
+            return mailRule.accepts(pkg,inbox);
         }catch(Exception unavailable){return false;}
     }
     private static String header(Notification n,String key){
         CharSequence raw=n.extras.getCharSequence(key);
         return raw==null||raw.length()>254?"":raw.toString().trim();
-    }
-    // Only on explicit request while preview detection is enabled. Never return message bodies.
-    static String choices(){
-        Alerts service=connected;
-        JSONArray list=new JSONArray();
-        if(service==null||!service.getSharedPreferences("options",0).getBoolean("mail",false))return "[]";
-        try{
-            for(StatusBarNotification sbn:service.getActiveNotifications()){
-                if(!MailRule.MAIL.contains(sbn.getPackageName()))continue;
-                Notification n=sbn.getNotification();
-                if(n.extras==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)continue;
-                String inbox=MailRule.address(header(n,Notification.EXTRA_SUB_TEXT));
-                String sender=MailRule.sender(header(n,Notification.EXTRA_TITLE));
-                if(!inbox.isEmpty()||!sender.isEmpty())
-                    list.put(new JSONObject().put("inbox",inbox).put("sender",sender));
-                if(list.length()>=50)break;
-            }
-        }catch(RuntimeException|JSONException unavailable){return "[]";}
-        return list.toString();
     }
     private static final Set<String> PAY=new HashSet<>(Arrays.asList("com.google.android.apps.nbu.paisa.user","com.phonepe.app","net.one97.paytm","com.dreamplug.androidapp","com.msf.kbank.mobile","com.csam.icici.bank.imobile","com.axis.mobile","com.snapwork.hdfc","com.sbi.lotusintouch","com.amazon.mShop.android.shopping","com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge"));
     private static final Pattern CURRENCY=Pattern.compile("(?i)(₹|INR|Rs\\.?)\\s*:?\\s*[0-9]");
@@ -74,12 +43,14 @@ public final class Alerts extends NotificationListenerService {
         if(!getSharedPreferences("options",0).getBoolean(mail?"mail":"bank",false))return;
         Notification n=sbn.getNotification();
         if(n.extras==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)return;
+        // Never use the sender, subject or message body to guess which inbox received the email.
+        String inbox=mail?MailRule.address(header(n,Notification.EXTRA_SUB_TEXT)):"";
+        if(mail&&!eligible(this,pkg,inbox))return;
         String title=header(n,Notification.EXTRA_TITLE);
-        if(mail&&!eligible(this,pkg,header(n,Notification.EXTRA_SUB_TEXT),title))return;
         CharSequence text=n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if(text==null)text=n.extras.getCharSequence(Notification.EXTRA_TEXT);
         if(text==null)return;
-        capture(this,title+" "+text,mail?"Email preview":"Payment notification",true);
+        capture(this,title+" "+text,mail?"Email preview":"Payment notification",true,pkg,inbox);
     }
     static JSONArray events(Context ctx)throws Exception{
         String text=new Store(ctx).read("inbox");
@@ -95,7 +66,11 @@ public final class Alerts extends NotificationListenerService {
         for(int i=data.length()-1;i>=0;i--)if(remove.contains(data.getJSONObject(i).getString("id")))data.remove(i);
         new Store(ctx).write("inbox",data.toString());
     }
-    static synchronized boolean capture(Context ctx,String raw,String source,boolean prompt){
+    static boolean capture(Context ctx,String raw,String source,boolean prompt){
+        return capture(ctx,raw,source,prompt,"","");
+    }
+    private static synchronized boolean capture(Context ctx,String raw,String source,boolean prompt,String pkg,String inbox){
+        if("Email preview".equals(source)&&!eligible(ctx,pkg,inbox))return false;
         String message=raw.substring(0,Math.min(raw.length(),1600));
         if(!matches(message))return false;
         try{
@@ -103,10 +78,12 @@ public final class Alerts extends NotificationListenerService {
             String today=LocalDate.now().toString();
             for(int i=0;i<all.length();i++){
                 JSONObject event=all.getJSONObject(i);
-                if(today.equals(event.optString("date"))&&message.equals(event.optString("text")))return false;
+                if(today.equals(event.optString("date"))&&message.equals(event.optString("text"))&&inbox.equals(event.optString("inbox")))return false;
             }
             if(all.length()>=500)return false;
-            all.put(new JSONObject().put("id",UUID.randomUUID().toString()).put("date",today).put("source",source).put("text",message));
+            JSONObject event=new JSONObject().put("id",UUID.randomUUID().toString()).put("date",today).put("source",source).put("text",message);
+            if(!inbox.isEmpty())event.put("inbox",inbox);
+            all.put(event);
             new Store(ctx).write("inbox",all.toString());
             if(prompt){
                 String key="Bank SMS".equals(source)?"sms":"Email preview".equals(source)?"mail":"bank";

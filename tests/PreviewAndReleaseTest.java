@@ -8,23 +8,20 @@ public final class PreviewAndReleaseTest {
     }
     public static void main(String[] args){
         String gmail="com.google.android.gm", outlook="com.microsoft.office.outlook";
-        String inbox="personal@example.org", sender="alerts@bank.example";
-        MailRule selected=new MailRule(Set.of(gmail),Set.of(inbox),Set.of(sender));
-        check(selected.accepts(gmail,"Personal@Example.org","Bank <ALERTS@bank.example>"),"case and display format");
-        check(!selected.accepts(outlook,inbox,sender),"unselected app");
-        check(!selected.accepts(gmail,"business@example.org",sender),"wrong inbox");
-        check(!selected.accepts(gmail,inbox,"other@bank.example"),"wrong sender");
-        check(!selected.accepts(gmail,inbox,"alerts@bank.example.fake"),"lookalike domain");
-        check(!selected.accepts(gmail,inbox,"alerts@bank.example <other@bank.example>"),"address in display name");
-        check(!selected.accepts(gmail,inbox,"Your mail from "+sender),"substring");
-        check(!selected.accepts(gmail,inbox,"Bank"),"hidden sender address");
-        check(!selected.accepts(gmail,inbox,null),"hidden title");
-        check(!selected.accepts(gmail,null,sender),"hidden account");
-        check(!selected.accepts(gmail,"2 accounts",sender),"missing account");
-        check(new MailRule(null,null,Set.of("bank")).accepts(outlook,"","BANK"),"explicit exact title");
-        check(!new MailRule(null,null,Set.of()).accepts(gmail,inbox,sender),"empty selection");
-        check(!new MailRule(null,null,null).accepts("unknown",inbox,sender),"unknown app");
-        check(new MailRule(null,null,null).accepts(gmail,"",""),"previous opted-in behavior");
+        String inbox="personal@example.org";
+        MailRule selected=new MailRule(Set.of(inbox,"family@example.org"));
+        check(selected.accepts(gmail,"Personal@Example.org"),"case-insensitive receiving address");
+        check(selected.accepts(gmail,"Family <family@example.org>"),"second selected mailbox");
+        check(selected.accepts(outlook,inbox),"same configured address");
+        check(!selected.accepts(gmail,"business@example.org"),"different inbox in same Gmail app");
+        check(!selected.accepts(gmail,"personal@example.org.fake"),"lookalike domain");
+        check(!selected.accepts(gmail,"personal@example.org <other@bank.example>"),"ambiguous label");
+        check(!selected.accepts(gmail,"Your mail from "+inbox),"substring");
+        check(!selected.accepts(gmail,null),"hidden account");
+        check(!selected.accepts(gmail,"2 accounts"),"missing account");
+        check(!selected.accepts(gmail,"personal+other@example.org"),"alias must be explicitly chosen");
+        check(!new MailRule(Set.of()).accepts(gmail,inbox),"empty selection blocks all");
+        check(!selected.accepts("unknown",inbox),"unsupported app");
         check(!ReleaseVersion.shouldNotify(ReleaseVersion.CURRENT,""),"same build");
         check(!ReleaseVersion.shouldNotify("v0.1.3-alpha.1",""),"older release");
         check(ReleaseVersion.shouldNotify("v0.1.4",""),"stable after alpha");

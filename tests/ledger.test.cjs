@@ -18,7 +18,29 @@ test("Native release alerts and manual checks use the packaged version and stay 
     "ios/LedgerOne.swift",
   ])
     assert.ok(src(file).includes("blob/main/docs/guide.md"), file);
-  assert.ok(src("docs/guide.md").includes("Email filters"));
+  assert.ok(src("docs/guide.md").includes("Email accounts"));
+});
+test("Email detection uses only explicitly selected receiving accounts, including queued events", () => {
+  const ctx = { actions: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/email.js"), "utf8"), ctx);
+  const event = {
+    source: "Email preview",
+    text: "personal@example.org paid Rs. 500",
+    sender: "personal@example.org",
+  };
+  const prefs = { mail: true, mailAccounts: ["PERSONAL@example.org", "family@example.org"] };
+  assert.equal(ctx.acceptsEmail(prefs, { ...event, inbox: "personal@example.org" }), true);
+  assert.equal(ctx.acceptsEmail(prefs, { ...event, inbox: "family@example.org" }), true);
+  for (const inbox of ["work@example.org", "personal@example.org.invalid", "", undefined, "Personal"]) {
+    assert.equal(ctx.acceptsEmail(prefs, { ...event, inbox }), false);
+  }
+  assert.equal(ctx.acceptsEmail({ mail: true }, { ...event, inbox: "personal@example.org" }), false);
+  assert.equal(
+    ctx.acceptsEmail({ ...prefs, mail: false }, { ...event, inbox: "personal@example.org" }),
+    false,
+  );
+  assert.equal(ctx.acceptsEmail(prefs, { source: "Bank SMS" }), true);
+  assert.equal(ctx.acceptsEmail(prefs, { source: "Payment notification" }), true);
 });
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/model.js"), "utf8"), env);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/quotes.js"), "utf8"), env);

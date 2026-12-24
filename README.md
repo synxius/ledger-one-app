@@ -40,7 +40,7 @@ On Android, Back dismisses the current picker and then the form. Use Back again 
 
 **More → Update alerts** is optional and off by default. When enabled, the direct Android APK and iOS project check the public GitHub feed periodically, aiming for every 12 hours when online. Android schedules connected jobs and looks for the expected uploaded APK. iOS announces project releases, including Android releases. Your OS may delay checks. Each new version is announced once. Downloads and installation remain manual.
 
-Checks use a fixed GitHub API request without financial data, account details, email filters or message content. GitHub can see normal connection information such as your IP address. Repository, documentation, release notes and APK links open outside the ledger. Google Play and F-Droid variants omit Internet and network state permissions and rely on their store clients.
+Checks use a fixed GitHub API request without financial data, account details, selected inboxes or message content. GitHub can see normal connection information such as your IP address. Repository, documentation, release notes and APK links open outside the ledger. Google Play and F-Droid variants omit Internet and network state permissions and rely on their store clients.
 
 ## What you can track
 
@@ -83,8 +83,8 @@ Use **More → Reminders** to create independent schedules for transactions and 
 ### Test on Android
 
 1. Under **More → Accounts**, add the last four digits to each bank account and card you want to match. Use a separate entry for each card.
-2. Open **More → Transaction detection**, keep **Always ask**, then turn on **New bank SMS** and/or **Email previews**. Grant the permissions Android offers. Allow notifications from Ledger One if you want to see review prompts.
-3. For email, select eligible apps, receiving addresses or senders under **Email filters**. Your mail app needs to show your selected details and a payment amount in each preview. Optional **Bank & payment apps** detects payment notifications separately.
+2. Open **More → Transaction detection**, keep **Always ask**, then choose **New bank SMS** and/or **Email accounts**. Grant the permissions Android offers. Allow notifications from Ledger One if you want to see review prompts.
+3. For email, tap **Choose Google account** to select an existing Gmail login or add a receiving address manually. Save only the inboxes to track. A missing or different account label always skips that email, regardless of the bank or sender. Optional **Bank & payment apps** detects payment notifications separately.
 4. **Ready** means the source is enabled and permission has been granted. **Needs access** leads to Android settings. Some installations restrict SMS or notification access. Use sharing or paste if a source is unavailable.
 5. Run **Test Kotak** and **Test ICICI** for synthetic samples. Then wait for a genuine alert from your next normal transaction. Return to the detection screen to check **Last match** and **Review inbox**. A last match records when the device filter accepted a candidate. Duplicates can be suppressed. Verify the date, amount, account and category before saving.
 
@@ -93,7 +93,7 @@ Use **More → Reminders** to create independent schedules for transactions and 
 - Detection is opt-in. Android can process new SMS and eligible bank, payment or mail notification previews. It does not log in to email or read historic inboxes. Notification access is broad. Enable it only if you are comfortable with that permission. Availability varies by device, installer and notification settings. You can also paste an alert or share text to the app.
 - Android queues matching message snippets locally until processed when the app opens or resumes. The review inbox holds extracted suggestions. Amounts, merchant names, dates and categories may be wrong. The proposed date is the day the alert was received. Check matches against your account.
 - **Always ask** is the default. Optional auto-logging is limited to recognized expenses from enabled SMS or payment notifications with a prior merchant match, a unique account suffix, a reference and no detected duplicate. Sender identity is not verified. Keep review enabled when testing. Shared text and email previews require review.
-- iOS supports pasted text and the **Review a payment alert** Shortcuts action. No background mailbox or SMS access is required.
+- iOS supports pasted text, the **Review a payment alert** Shortcuts action and **Review a transaction email** for account-specific email automations. No background mailbox or SMS access is required.
 - Android uses a Keystore-backed AES-GCM key for local files. iOS uses complete file protection. Device authentication is optional. A single local recovery copy can be updated on the first save each day. Clearing storage or uninstalling can remove all local data. Portable backups use PBKDF2-SHA256 and AES-GCM.
 - This is experimental software. Verify your balances. Use fictional examples in issues and pull requests and keep financial records, alert contents, passwords and signing keys private.
 

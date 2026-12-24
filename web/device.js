@@ -169,7 +169,7 @@ function previewImport(book, count, restoring = false) {
     sms: db.prefs.sms,
     bank: db.prefs.bank,
     mail: db.prefs.mail,
-    mailRules: db.prefs.mailRules || {},
+    mailAccounts: selectedInboxes(db.prefs),
     releaseAlerts: db.prefs.releaseAlerts === true,
   };
   const latest = book.tx[0]?.date.slice(0, 7) || iso().slice(0, 7);
@@ -356,8 +356,7 @@ function sourceControls() {
     '<div class="card">' +
     source("sms", "Smartphone", "New bank SMS", "Incoming messages only", 0) +
     source("bank", "Bell", "Bank & payment apps", "Supported app notifications", 2) +
-    source("mail", "Inbox", "Email previews", "Gmail, Outlook and supported mail apps", 4) +
-    row("emailFilters", "ListFilter", "Email filters", mailSummary(), "", 3) +
+    emailAccountRow(access) +
     "</div>" +
     (access.notify
       ? ""
@@ -395,7 +394,8 @@ function detection() {
     "</div>" +
     (android
       ? sourceControls()
-      : "<p>In Shortcuts, use an Email automation. Choose the Sender and Account, then pass the alert text to Review a payment alert. You can also paste a single message below.</p>" +
+      : (ios ? '<div class="card">' + emailAccountRow({}) + "</div>" : "") +
+        "<p>In Shortcuts, choose the receiving Account in an Email automation, then use Review a transaction email with that address and payment text.</p>" +
         button("project:guide", "Email setup guide", "secondary")) +
     heading("Test detection") +
     "<p>Preview sample alerts without saving. These check the parser and account matching. Live delivery requires a new alert.</p>" +
@@ -441,6 +441,7 @@ function queueAlerts(list, show = false) {
   const next = structuredClone(db);
   let id = "";
   for (const event of list) {
+    if (!acceptsEmail(next.prefs, event)) continue;
     const alert = parseAlert(event.text, event.date || iso());
     if (!alert) continue;
     const record = suggest(next, alert);
@@ -473,6 +474,7 @@ function queueAlerts(list, show = false) {
 }
 function checkPending() {
   if (android && unlocked) {
+    receiveSelectedInbox();
     const events = JSON.parse(Android.alerts());
     if (events.length) {
       queueAlerts(events);
@@ -495,6 +497,11 @@ function receiveLocalCopy(json) {
 function start(json) {
   try {
     if (json) db = checkBook(JSON.parse(json));
+    if (android || ios) {
+      db.prefs.mailAccounts = selectedInboxes(db.prefs);
+      if (!db.prefs.mailAccounts.length) db.prefs.mail = false;
+      delete db.prefs.mailRules;
+    }
     if (db.tx.length && db.tx[0].date.slice(0, 7) > month) month = db.tx[0].date.slice(0, 7);
     render();
     unlocked = true;
@@ -575,6 +582,7 @@ Object.assign(actions, {
       (f) => change((b) => (b.prefs.autoLog = !!f.auto)),
     ),
   permission: (key) => {
+    if (key === "mail") return emailAccounts();
     if (db.prefs[key]) {
       if (!JSON.parse(Android.access())[key]) {
         return modal(
@@ -590,7 +598,6 @@ Object.assign(actions, {
       }
       return change((b) => (b.prefs[key] = false));
     }
-    if (key === "mail") return emailFilters(true);
     form(
       "Enable detection?",
       "<p>" +
