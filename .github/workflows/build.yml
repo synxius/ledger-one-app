@@ -75,8 +75,13 @@ jobs:
       - name: Generate the Xcode project
         working-directory: ios
         run: |
-          brew install xcodegen
-          xcodegen generate
+          # Use the universal release so the Intel runner does not need to build Homebrew dependencies.
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --silent --show-error --location --max-time 90 --retry 2 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$archive"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $archive" | shasum -a 256 --check -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Build iOS Simulator app
         working-directory: ios
         run: |
