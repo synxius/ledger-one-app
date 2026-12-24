@@ -1,0 +1,1 @@
+Choose the receiving inboxes to track for email alerts. Open the illustrated user guide from More. GitHub builds can notify you when a newer APK is available.

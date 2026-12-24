@@ -1,6 +1,10 @@
 """Run only on a disposable CI emulator. All test values are fictional."""
+import os
 import re
+import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -165,6 +169,37 @@ def update_alerts():
     adb("shell", "am", "force-stop", PACKAGE)
 
 
+def verify_release_notice():
+    """Exercise the Android notification with a future version, without publishing a test release."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        return
+    # Build only inside a temporary workspace. Use the disposable CI key to retain the opt-in above.
+    key = Path("build/preview.p12").resolve()
+    assert key.is_file()
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        for folder in ("android", "web"):
+            shutil.copytree(folder, root / folder)
+        job = root / "android/src/ReleaseJob.java"
+        source = job.read_text()
+        fetch = "Updates.fetch(params.getNetwork())"
+        assert source.count(fetch) == 1
+        job.write_text(source.replace(fetch, 'new JSONArray().put("v999.1.0").put("v0.1.0")'))
+        subprocess.run([sys.executable, "android/build.py"], cwd=root, check=True,
+                       env=dict(os.environ, LEDGER_TEST_KEY=str(key)))
+        adb("install", "-r", str(root / "build/Ledger-One-App-0.1.4.apk"))
+        launch()
+        find("Home")
+        adb("shell", "cmd", "jobscheduler", "run", "-f", PACKAGE, "405")
+        for _ in range(15):
+            time.sleep(1)
+            active = adb("shell", "dumpsys", "notification", "--noredact").split("Ranking Config")[0]
+            if "Ledger One update available" in active and "v999.1.0" in active:
+                print("Android posted the update notification for the newest simulated version.")
+                return
+        raise AssertionError("Expected the opted-in update job to post an Android notification")
+
+
 def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
@@ -210,6 +245,7 @@ def main():
     reminders()
     update_alerts()
     sms_delivery()
+    verify_release_notice()
 
 
 if __name__ == "__main__":

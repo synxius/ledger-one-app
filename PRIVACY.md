@@ -1,6 +1,6 @@
 # Ledger One App privacy notice
 
-This notice covers the 0.1.4 test builds maintained by the [Ledger One App project](https://github.com/synxius/ledger-one-app). The app is a personal ledger. It does not operate bank accounts, send payments, provide loans or execute trades.
+This notice covers Ledger One 0.1.4 and its test builds maintained by the [Ledger One App project](https://github.com/synxius/ledger-one-app). The app is a personal ledger. It does not operate bank accounts, send payments, provide loans or execute trades.
 
 ## Your records
 

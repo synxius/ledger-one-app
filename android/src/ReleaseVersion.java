@@ -3,7 +3,7 @@ package app.ledgerone.mobile;
 import java.util.regex.*;
 
 final class ReleaseVersion {
-    static final String CURRENT = "v0.1.4-alpha.2";
+    static final String CURRENT = "v0.1.4";
     private static final Pattern TAG = Pattern.compile(
         "v([0-9]{1,5})\\.([0-9]{1,5})\\.([0-9]{1,5})(?:-(alpha|beta|rc)\\.([0-9]{1,5}))?");
     static boolean valid(String tag) { return tag != null && TAG.matcher(tag).matches(); }

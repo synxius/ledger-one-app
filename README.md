@@ -17,11 +17,11 @@ Start with [your first account](docs/guide.md#get-started), [choose email source
 
 *The screens above use fictional data. New installations start empty.*
 
-The current 0.1.4 source is a test build. Public releases may be older. This project has no Google Play approval or public Play listing at this stage. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
+Ledger One is an early-stage project distributed on GitHub. There is no public Google Play listing. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
 
-## Try the Android alpha
+## Install or update on Android
 
-1. Download the signed test APK from [Releases](https://github.com/synxius/ledger-one-app/releases). Use Android 11 or newer with an up-to-date Android System WebView. Keep a separate copy of your financial records while testing.
+1. Download the signed APK from [Releases](https://github.com/synxius/ledger-one-app/releases). Use Android 11 or newer with an up-to-date Android System WebView. If you already use Ledger One, save an encrypted backup first. Open the APK and choose **Update**.
 2. Tap **Start with an account** or **Import from Excel**. For an existing credit card balance enter the outstanding amount as a negative opening balance. An optional four-digit suffix helps match future alerts.
 3. Use **+** to log a purchase. Record a card bill as a transfer from your bank to the card to avoid counting the purchase twice.
 4. Tap the sliders on the home card. Pick a main figure, toggle sections, move them with the arrows, then tap **Save layout**.

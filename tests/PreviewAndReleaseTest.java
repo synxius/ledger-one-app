@@ -24,7 +24,10 @@ public final class PreviewAndReleaseTest {
         check(!selected.accepts("unknown",inbox),"unsupported app");
         check(!ReleaseVersion.shouldNotify(ReleaseVersion.CURRENT,""),"same build");
         check(!ReleaseVersion.shouldNotify("v0.1.3-alpha.1",""),"older release");
-        check(ReleaseVersion.shouldNotify("v0.1.4",""),"stable after alpha");
+        check(ReleaseVersion.newer("v0.1.4","v0.1.4-alpha.2"),"public release after private alpha");
+        check(!ReleaseVersion.shouldNotify("v0.1.4-alpha.2",""),"private preview must not appear newer");
+        check(ReleaseVersion.shouldNotify("v0.1.5","v0.1.4"),"next public release");
+        check(!ReleaseVersion.shouldNotify("v0.1.5","v0.1.5"),"only announce each version once");
         check(!ReleaseVersion.shouldNotify("v1.0.0","v1.0.0"),"repeated alert");
         check(!ReleaseVersion.shouldNotify("v1.0.0","v1.0.1"),"withdrawn release");
         check(!ReleaseVersion.shouldNotify("v1.3.0/foo",""),"bad tag");

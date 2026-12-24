@@ -1,5 +1,5 @@
 "use strict";
-const buildTag = "v0.1.4-alpha.2";
+const buildTag = "v0.1.4";
 // Include public previews as well as stable releases. Raw string ordering fails at 0.1.10.
 function latestTag(tags) {
   const releases = [];

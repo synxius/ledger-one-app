@@ -20,7 +20,7 @@ final class ReleaseDelegate: NSObject, UIApplicationDelegate {
 @MainActor
 enum ReleaseAlerts {
     nonisolated static let identifier = "app.ledgerone.mobile.releases"
-    static let installed = "v0.1.4-alpha.2"
+    static let installed = "v0.1.4"
     static let interval: TimeInterval = 12 * 60 * 60
     static let prefs = UserDefaults.standard
     static var enabled: Bool { prefs.bool(forKey: "watchReleases") }

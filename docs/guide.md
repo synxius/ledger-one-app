@@ -4,7 +4,7 @@ Ledger One keeps a personal INR ledger on your phone. Start with a single accoun
 
 [Get started](#get-started) · [Transactions](#transactions) · [Email accounts](#choose-email-sources) · [Payment detection](#payment-detection) · [Investments](#update-investments) · [Reminders](#reminders) · [Backups](#backups-and-excel) · [Updates](#updates)
 
-> This guide follows the 0.1.4 source. Public test releases can be older. Check the version at the bottom of **More**. Email accounts and update alerts first appear in 0.1.4.
+> Open this guide anytime from **More → User guide**. Check your version at the bottom of **More**. Email accounts and update alerts first appear in v0.1.4.
 
 ## Get started
 
@@ -94,6 +94,8 @@ Enable **App lock** under **Privacy & backups**. Set **Lock after** or use **Loc
 
 ## Updates
 
+**Upgrading from v0.1.3?** Save a [portable backup](#backups-and-excel), then use **More → Check for updates → Download update**. Open the APK and choose **Update**. After installing v0.1.4, turn on alerts for future releases and choose which [email accounts](#choose-email-sources) to track.
+
 **GitHub edition.** Open **More → Update alerts**, turn on **Notify me about updates**, save and allow notifications. This is optional. Your phone checks the public release list when online, usually about every 12 hours. The operating system decides when checks run. GitHub receives normal connection details such as your IP address. Checks never include your financial data or email filters.
 
 <img src="update-alerts.png" width="285" alt="Opt-in GitHub update alert setting">
@@ -102,6 +104,7 @@ Enable **App lock** under **Privacy & backups**. Set **Lock after** or use **Loc
 - The iOS test app announces project releases. An alert can refer to an Android release. Follow the distribution instructions for your iOS build.
 - Play and F-Droid editions use their respective store clients. Automatic GitHub checks are absent from those editions.
 - To turn alerts off, return to **Update alerts**, switch them off and save. Manual checks remain available in the GitHub edition.
+- If an alert is missing, check the status under **More → Update alerts**. On Android, open **Notification settings** there and check that both app notifications and the **App updates** channel are allowed. A version you already have or have been notified about will not trigger another alert.
 
 ## Need help?
 
