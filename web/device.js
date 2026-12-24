@@ -69,7 +69,8 @@ actions.project = (key) => {
   else if (ios) iosSend("project", { page, tag });
   else
     window.open(
-      "https://github.com/synxius/ledger-one-app" + (page === "repo" ? "" : "/releases"),
+      "https://github.com/synxius/ledger-one-app" +
+        (page === "repo" ? "" : page === "guide" ? "/blob/main/docs/guide.md" : "/releases"),
       "_blank",
       "noopener,noreferrer",
     );
@@ -168,6 +169,8 @@ function previewImport(book, count, restoring = false) {
     sms: db.prefs.sms,
     bank: db.prefs.bank,
     mail: db.prefs.mail,
+    mailRules: db.prefs.mailRules || {},
+    releaseAlerts: db.prefs.releaseAlerts === true,
   };
   const latest = book.tx[0]?.date.slice(0, 7) || iso().slice(0, 7);
   const imported = summarize(book, latest);
@@ -306,7 +309,7 @@ actions.privacyNotice = () => {
     ? "This build has no Internet permission. Manage updates in F-Droid. The project link opens outside the app."
     : playStore
       ? "This Play build has no Internet permission. Store and repository links open in other apps."
-      : "Only tapping Check for updates requests public release information from GitHub. GitHub can see connection details such as your IP address. No ledger or message data is sent. Links open in other apps.";
+      : "Manual checks and optional update alerts request public release information from GitHub. GitHub can see connection details such as your IP address. No ledger data, email filters or message content is sent. Links open outside Ledger One.";
   modal(
     "Privacy & permissions",
     "<h3>On your phone</h3><p>Ledger One App stores accounts, transactions, investments and settings on this device. There is no cloud account, advertising or analytics. Your device handles authentication. Ledger One never receives your biometric data or PIN.</p>" +
@@ -354,6 +357,7 @@ function sourceControls() {
     source("sms", "Smartphone", "New bank SMS", "Incoming messages only", 0) +
     source("bank", "Bell", "Bank & payment apps", "Supported app notifications", 2) +
     source("mail", "Inbox", "Email previews", "Gmail, Outlook and supported mail apps", 4) +
+    row("emailFilters", "ListFilter", "Email filters", mailSummary(), "", 3) +
     "</div>" +
     (access.notify
       ? ""
@@ -391,7 +395,8 @@ function detection() {
     "</div>" +
     (android
       ? sourceControls()
-      : "<p>Use Apple Shortcuts to pass alert text to the Ledger One action, or paste an individual message below.</p>") +
+      : "<p>In Shortcuts, use an Email automation. Choose the Sender and Account, then pass the alert text to Review a payment alert. You can also paste a single message below.</p>" +
+        button("project:guide", "Email setup guide", "secondary")) +
     heading("Test detection") +
     "<p>Preview sample alerts without saving. These check the parser and account matching. Live delivery requires a new alert.</p>" +
     '<div class="card">' +
@@ -476,6 +481,7 @@ function checkPending() {
     if (Android.openInbox()) navigate("inbox");
     openReminder(Android.openReminder?.());
     refreshDetection();
+    refreshReleaseStatus();
   }
 }
 function receiveLocalCopy(json) {
@@ -584,6 +590,7 @@ Object.assign(actions, {
       }
       return change((b) => (b.prefs[key] = false));
     }
+    if (key === "mail") return emailFilters(true);
     form(
       "Enable detection?",
       "<p>" +

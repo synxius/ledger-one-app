@@ -5,6 +5,21 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const path = require("node:path");
 const env = { crypto: webcrypto };
+test("Native release alerts and manual checks use the packaged version and stay opt-in", () => {
+  const src = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  const version = vm.runInNewContext(src("web/model.js") + "\nbuildTag");
+  assert.ok(src("android/src/ReleaseVersion.java").includes('"' + version + '"'));
+  assert.ok(src("ios/ReleaseAlerts.swift").includes('"' + version + '"'));
+  assert.equal(env.newBook().prefs.releaseAlerts, false);
+  for (const file of [
+    "android/src/Updates.java",
+    "android/play/Updates.java",
+    "android/fdroid/Updates.java",
+    "ios/LedgerOne.swift",
+  ])
+    assert.ok(src(file).includes("blob/main/docs/guide.md"), file);
+  assert.ok(src("docs/guide.md").includes("Email filters"));
+});
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/model.js"), "utf8"), env);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/quotes.js"), "utf8"), env);
 test("CSV template names round trip and blanks leave saved totals alone", () => {

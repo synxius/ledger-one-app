@@ -144,11 +144,32 @@ def reminders():
     adb("shell", "am", "force-stop", PACKAGE)
 
 
+def update_alerts():
+    if adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        return
+    launch()
+    find("More", tap=True)
+    find("Your money")
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    for _ in range(3):
+        adb("shell", "input", "swipe", str(width//2), str(height*3//4),
+            str(width//2), str(height//5), "400")
+    find("User guide")
+    find("Update alerts", tap=True)
+    find("Notify me about updates", tap=True)
+    find("Save settings", tap=True)
+    time.sleep(2)
+    assert any(PACKAGE in line and "ReleaseJob" in line for line in
+               adb("shell", "dumpsys", "jobscheduler").splitlines())
+    print("Opting in scheduled the GitHub release job.")
+    adb("shell", "am", "force-stop", PACKAGE)
+
+
 def main():
     sample = Path("build") / SAMPLE
     subprocess.run(["node", "tests/workbook.cjs", str(sample)], check=True)
     dest = "/sdcard/Download/" + SAMPLE
-    print(adb("install", "-r", "build/Ledger-One-App-0.1.3.apk"))
+    print(adb("install", "-r", "build/Ledger-One-App-0.1.4.apk"))
     # sys.boot_completed can be set before shared storage has finished mounting.
     for attempt in range(15):
         try:
@@ -187,6 +208,7 @@ def main():
     print("Reviewed payment was recorded once and persisted.")
     navigation()
     reminders()
+    update_alerts()
     sms_delivery()
 
 

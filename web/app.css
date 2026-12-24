@@ -802,6 +802,7 @@ form button[type="submit"] {
   margin-top: 20px;
 }
 .pill + .secondary,
+form + .secondary,
 .secondary + .secondary {
   margin-top: 10px;
 }
@@ -1046,6 +1047,48 @@ body.ios main {
 }
 .chip + [data-do="updateValues"] {
   margin: 16px 0;
+}
+.mailGroup {
+  padding: 4px 0 12px;
+  border-top: 1px solid var(--line);
+}
+.mailGroup .check {
+  margin: 8px 0;
+}
+.mailTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mailTags .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 42px;
+}
+.mailTags svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.mailAdd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mailAdd input {
+  min-width: 0;
+  flex: 1;
+}
+.mailAdd .round {
+  background: var(--accent);
+  color: var(--panel);
+  flex: none;
+}
+.mailState {
+  font-weight: 600;
+  color: var(--accent);
 }
 .section > .link:last-child {
   width: 100%;

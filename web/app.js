@@ -580,7 +580,25 @@ function more() {
     "</div>" +
     heading("About Ledger One") +
     '<div class="card">' +
+    row(
+      "project:guide",
+      "BookOpen",
+      "User guide",
+      "How to use Ledger One on GitHub",
+      icon("ArrowUpRight"),
+      0,
+    ) +
     row("project:repo", "Link", "GitHub repository", "synxius/ledger-one-app", icon("ArrowUpRight"), 2) +
+    (canWatchReleases()
+      ? row(
+          "releaseAlerts",
+          "BellRing",
+          "Update alerts",
+          releaseStatus(),
+          db.prefs.releaseAlerts ? "On" : "Off",
+          3,
+        )
+      : "") +
     (fdroid
       ? row("", "RefreshCw", "Updates via F-Droid", "Use your F-Droid client")
       : row(

@@ -9,7 +9,57 @@ import java.util.regex.Pattern;
 import org.json.*;
 
 public final class Alerts extends NotificationListenerService {
-    private static final Set<String> MAIL=new HashSet<>(Arrays.asList("com.google.android.gm","com.microsoft.office.outlook","com.samsung.android.email.provider","com.fsck.k9","net.thunderbird.android"));
+    private static volatile Alerts connected;
+    private static MailRule mailRule;
+    @Override public void onListenerConnected(){ connected=this; }
+    @Override public void onListenerDisconnected(){ if(connected==this)connected=null; }
+    @Override public void onDestroy(){ if(connected==this)connected=null; super.onDestroy(); }
+
+    private static Set<String> restriction(JSONObject rules,String name)throws JSONException{
+        if(!rules.has(name))return null;
+        JSONArray entries=rules.getJSONArray(name);
+        Set<String> values=new HashSet<>();
+        for(int i=0;i<entries.length();i++)values.add(MailRule.key(entries.getString(i)));
+        return values;
+    }
+    private static MailRule parseRules(JSONObject rules)throws JSONException{
+        return new MailRule(restriction(rules,"apps"),restriction(rules,"inboxes"),restriction(rules,"senders"));
+    }
+    static synchronized void refreshRules(JSONObject settings){
+        try{
+            mailRule=settings.optBoolean("mail")?parseRules(settings.has("mailRules")
+                ?settings.getJSONObject("mailRules"):new JSONObject()):null;
+        }catch(JSONException bad){mailRule=null;}
+    }
+    private static synchronized boolean eligible(Context ctx,String pkg,String inbox,String title){
+        try{
+            if(mailRule==null)refreshRules(new JSONObject(new Store(ctx).read("ledger")).getJSONObject("prefs"));
+            return mailRule!=null&&mailRule.accepts(pkg,inbox,title);
+        }catch(Exception unavailable){return false;}
+    }
+    private static String header(Notification n,String key){
+        CharSequence raw=n.extras.getCharSequence(key);
+        return raw==null||raw.length()>254?"":raw.toString().trim();
+    }
+    // Only on explicit request while preview detection is enabled. Never return message bodies.
+    static String choices(){
+        Alerts service=connected;
+        JSONArray list=new JSONArray();
+        if(service==null||!service.getSharedPreferences("options",0).getBoolean("mail",false))return "[]";
+        try{
+            for(StatusBarNotification sbn:service.getActiveNotifications()){
+                if(!MailRule.MAIL.contains(sbn.getPackageName()))continue;
+                Notification n=sbn.getNotification();
+                if(n.extras==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)continue;
+                String inbox=MailRule.address(header(n,Notification.EXTRA_SUB_TEXT));
+                String sender=MailRule.sender(header(n,Notification.EXTRA_TITLE));
+                if(!inbox.isEmpty()||!sender.isEmpty())
+                    list.put(new JSONObject().put("inbox",inbox).put("sender",sender));
+                if(list.length()>=50)break;
+            }
+        }catch(RuntimeException|JSONException unavailable){return "[]";}
+        return list.toString();
+    }
     private static final Set<String> PAY=new HashSet<>(Arrays.asList("com.google.android.apps.nbu.paisa.user","com.phonepe.app","net.one97.paytm","com.dreamplug.androidapp","com.msf.kbank.mobile","com.csam.icici.bank.imobile","com.axis.mobile","com.snapwork.hdfc","com.sbi.lotusintouch","com.amazon.mShop.android.shopping","com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge"));
     private static final Pattern CURRENCY=Pattern.compile("(?i)(₹|INR|Rs\\.?)\\s*:?\\s*[0-9]");
     private static final Pattern PAYMENT=Pattern.compile("(?i)\\b(debited|credited|spent|paid|withdrawn|sent|received|refunded|reversed|deducted|transferred|payment of|purchase of|debit of|credit of)\\b");
@@ -19,15 +69,16 @@ public final class Alerts extends NotificationListenerService {
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         String pkg=sbn.getPackageName();
-        boolean mail=MAIL.contains(pkg);
+        boolean mail=MailRule.MAIL.contains(pkg);
         if(!mail&&!PAY.contains(pkg))return;
         if(!getSharedPreferences("options",0).getBoolean(mail?"mail":"bank",false))return;
         Notification n=sbn.getNotification();
-        if((n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)return;
+        if(n.extras==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)return;
+        String title=header(n,Notification.EXTRA_TITLE);
+        if(mail&&!eligible(this,pkg,header(n,Notification.EXTRA_SUB_TEXT),title))return;
         CharSequence text=n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if(text==null)text=n.extras.getCharSequence(Notification.EXTRA_TEXT);
         if(text==null)return;
-        String title=String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TITLE,""));
         capture(this,title+" "+text,mail?"Email preview":"Payment notification",true);
     }
     static JSONArray events(Context ctx)throws Exception{

@@ -9,19 +9,22 @@ import java.util.function.Consumer;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 
-// Only invoked from the update button. This class has no access to a ledger or Android context.
+// Both manual and opted-in periodic checks use the same fixed public feed.
 final class Updates {
     static final boolean PLAY = false;
     static final boolean FDROID = false;
     private static final String REPO = "https://github.com/synxius/ledger-one-app";
     private static final String FEED = "https://api.github.com/repos/synxius/ledger-one-app/releases?per_page=30";
-    private static final String TAG = "v[0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}(-(alpha|beta|rc)\\.[0-9]{1,5})?";
+    static boolean schedule(android.content.Context ctx,boolean enabled) {
+        return ReleaseJob.configure(ctx,enabled);
+    }
     private final AtomicBoolean checking = new AtomicBoolean();
 
     static Uri link(String page, String tag) {
         if ("repo".equals(page)) return Uri.parse(REPO);
+        if ("guide".equals(page)) return Uri.parse(REPO+"/blob/main/docs/guide.md");
         if ("releases".equals(page)) return Uri.parse(REPO + "/releases");
-        if (tag == null || !tag.matches(TAG)) return null;
+        if (!ReleaseVersion.valid(tag)) return null;
         if ("notes".equals(page)) return Uri.parse(REPO + "/releases/tag/" + tag);
         if ("apk".equals(page)) {
             String version = tag.substring(1).split("-")[0];
@@ -35,7 +38,7 @@ final class Updates {
         new Thread(() -> {
             String result = "";
             try {
-                result = fetch().toString();
+                result = fetch(null).toString();
             } catch (IOException | JSONException | RuntimeException ignored) {
                 // Return an unavailable state, never report a failed request as up to date.
             } finally {
@@ -45,8 +48,9 @@ final class Updates {
         }, "GitHub-release-check").start();
     }
 
-    private JSONArray fetch() throws IOException, JSONException {
-        HttpsURLConnection api = (HttpsURLConnection) new URL(FEED).openConnection();
+    static JSONArray fetch(android.net.Network network) throws IOException, JSONException {
+        URL url = new URL(FEED);
+        HttpsURLConnection api = (HttpsURLConnection) (network==null?url.openConnection():network.openConnection(url));
         api.setRequestProperty("Accept", "application/vnd.github+json");
         api.setRequestProperty("User-Agent", "Ledger-One-Android");
         api.setConnectTimeout(9000);
@@ -69,7 +73,7 @@ final class Updates {
             for (int i = 0; i < all.length(); i++) {
                 JSONObject release = all.getJSONObject(i);
                 String tag = release.optString("tag_name");
-                if (release.optBoolean("draft") || !tag.matches(TAG)) continue;
+                if (release.optBoolean("draft") || !ReleaseVersion.valid(tag)) continue;
                 JSONArray files = release.getJSONArray("assets");
                 for (int j = 0; j < files.length(); j++) {
                     JSONObject file = files.getJSONObject(j);

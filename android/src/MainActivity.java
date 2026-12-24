@@ -21,7 +21,7 @@ import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String HOME="https://ledger.invalid/index.html";
-    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44,REMINDER=45;
+    private static final int OPEN=41,SAVE=42,SMS=43,NOTIFY=44,REMINDER=45,RELEASE=46;
     private volatile String reminderTarget="";
     private boolean testRequested;
     private static final String EXCEL="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -65,6 +65,8 @@ public final class MainActivity extends Activity {
         root.requestApplyInsets();
         store=new Store(this);
         Reminders.restore(this,true);
+        if(getSharedPreferences("options",0).getBoolean("releaseAlerts",false))
+            Updates.schedule(this,true);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(false);
@@ -237,6 +239,11 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(code,permissions,grants);
         if(code==REMINDER)finishReminder();
+        if(code==RELEASE){
+            if(!getSystemService(NotificationManager.class).areNotificationsEnabled())
+                toast("Update alerts are blocked. Check notification settings.");
+            script("refreshReleaseStatus()");
+        }
         if(code==NOTIFY)requestSource(permission);
         if(code==SMS||code==NOTIFY)script("refreshDetection()");
     }
@@ -286,6 +293,31 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean playStore(){return Updates.PLAY;}
         @JavascriptInterface public boolean fdroid(){return Updates.FDROID;}
+        @JavascriptInterface public void releaseAlerts(boolean enabled){
+            if(!unlocked||Updates.PLAY||Updates.FDROID)return;
+            runOnUiThread(()->{
+                if(enabled!=getSharedPreferences("options",0).getBoolean("releaseAlerts",false))return;
+                if(!Updates.schedule(MainActivity.this,enabled)){
+                    toast("Could not schedule update alerts. Try saving again.");
+                    script("refreshReleaseStatus()");return;
+                }
+                if(enabled&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},RELEASE);
+                script("refreshReleaseStatus()");
+            });
+        }
+        @JavascriptInterface public String releaseStatus(){
+            if(!unlocked||Updates.PLAY||Updates.FDROID)return "{}";
+            var prefs=getSharedPreferences("options",0);
+            NotificationManager nm=getSystemService(NotificationManager.class);
+            var channel=nm.getNotificationChannel("release_alerts");
+            Map<String,Object> state=new HashMap<>();
+            state.put("allowed",nm.areNotificationsEnabled()&&(channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE));
+            state.put("scheduled",getSystemService(android.app.job.JobScheduler.class).getPendingJob(405)!=null);
+            state.put("last",prefs.getLong("releaseCheck",0));
+            state.put("tag",prefs.getString("availableRelease",""));
+            return new JSONObject(state).toString();
+        }
         @JavascriptInterface public void tap(){
             runOnUiThread(()->{
                 if(resumed&&unlocked&&!isDestroyed())
@@ -311,6 +343,7 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean matchesAlert(String message){return Alerts.matches(message);}
+        @JavascriptInterface public String mailChoices(){return unlocked?Alerts.choices():"[]";}
         @JavascriptInterface public String access(){
             if(!unlocked)return "{}";
             NotificationManager nm=getSystemService(NotificationManager.class);

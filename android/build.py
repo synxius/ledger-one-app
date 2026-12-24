@@ -36,11 +36,11 @@ def play_bundle(tmp, linked):
             target = "manifest/AndroidManifest.xml" if name == "AndroidManifest.xml" else name
             base.writestr(target, packaged.read(name))
         base.write(tmp / "classes.dex", "dex/classes.dex")
-    unsigned = out / "Ledger-One-App-0.1.3-unsigned.aab"
+    unsigned = out / "Ledger-One-App-0.1.4-unsigned.aab"
     if unsigned.exists():
         unsigned.unlink()
     run(java_bin, "-jar", bundletool, "build-bundle", "--modules=" + str(module), "--output=" + str(unsigned))
-    signed = out / "Ledger-One-App-0.1.3-internal-sharing.aab"
+    signed = out / "Ledger-One-App-0.1.4-internal-sharing.aab"
     signer = java / "bin" / ("jarsigner" + exe)
     run(signer, "-keystore", keyfile, "-storepass", "android", "-signedjar", signed, unsigned, "preview")
     run(signer, "-verify", signed)
@@ -63,12 +63,16 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
         ET.register_namespace("android", ns)
         xml = ET.parse(manifest)
         for node in xml.findall("uses-permission"):
-            if node.get("{" + ns + "}name") == "android.permission.INTERNET":
+            if node.get("{" + ns + "}name") in ("android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"):
                 xml.getroot().remove(node)
+        app = xml.getroot().find("application")
+        for node in app.findall("service"):
+            if node.get("{" + ns + "}name") == ".ReleaseJob":
+                app.remove(node)
         manifest = tmp / "AndroidManifest.xml"
         xml.write(manifest, encoding="utf-8", xml_declaration=True)
         channel = "play" if options.play else "fdroid"
-        sources = [s for s in sources if s.name != "Updates.java"] + [root / "android" / channel / "Updates.java"]
+        sources = [s for s in sources if s.name not in ("Updates.java", "ReleaseJob.java")] + [root / "android" / channel / "Updates.java"]
     # Resource source paths are embedded in the bundle. Never include the local user's home path.
     run((tools / ("aapt2" + exe)).resolve(), "compile", "--dir", "android/res", "-o", tmp / "res.zip", cwd=root)
     run(tools / ("aapt2" + exe), "link", *(["--proto-format"] if options.play else []),
@@ -89,7 +93,7 @@ with tempfile.TemporaryDirectory(dir=out) as folder:
         shutil.copyfile(tmp / "aligned.apk", target)
         print("Unsigned F-Droid APK:", target)
         sys.exit(0)
-    target = out / "Ledger-One-App-0.1.3.apk"
+    target = out / "Ledger-One-App-0.1.4.apk"
     run(java_bin, "-jar", tools / "lib/apksigner.jar", "sign", "--ks", keyfile,
         "--ks-pass", "pass:android", "--out", target, tmp / "aligned.apk")
     run(java_bin, "-jar", tools / "lib/apksigner.jar", "verify", "--verbose", target)

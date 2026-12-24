@@ -7,6 +7,7 @@ import UserNotifications
 
 @main
 struct LedgerOneApp: App {
+    @UIApplicationDelegateAdaptor(ReleaseDelegate.self) private var releaseDelegate
     @StateObject private var ledger = PhoneLedger.shared
     @Environment(\.scenePhase) private var phase
 
@@ -31,7 +32,7 @@ struct LedgerOneApp: App {
             .preferredColorScheme(ledger.loaded ? (ledger.dark ? .dark : .light) : nil)
             .onChange(of: phase, initial: true) { _, next in
                 if next == .background { ledger.protect() }
-                if next == .active { ledger.unlock() }
+                if next == .active { ledger.unlock(); ReleaseAlerts.resume() }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
                 ledger.expire()
@@ -113,6 +114,7 @@ struct PhoneWebView: UIViewRepresentable {
 final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, UNUserNotificationCenterDelegate {
     static let shared = PhoneLedger()
     private var reminderTarget: String?
+    private var releaseTag: String?
     private var reminderTasks: [String:Task<Void,Never>] = [:]
     private override init() {
         super.init()
@@ -126,9 +128,11 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         didReceive response: UNNotificationResponse) async {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let target = response.notification.request.content.userInfo["target"] as? String,
-              ["activity","invest"].contains(target) else { return }
+              ["activity","invest","release"].contains(target) else { return }
+        let tag = response.notification.request.content.userInfo["tag"] as? String
         await MainActor.run {
-            self.reminderTarget = target
+            if target == "release" { self.releaseTag = tag }
+            else { self.reminderTarget = target }
             self.flushAlerts()
         }
     }
@@ -287,6 +291,10 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         } else { flushAlerts() }
     }
     func flushAlerts() {
+        if !locked, ready, let tag = releaseTag {
+            releaseTag = nil
+            invoke("iosReleaseNotice(tag)", ["tag":tag])
+        }
         if !locked, ready, let target = reminderTarget {
             reminderTarget = nil
             invoke("openReminder(target)", ["target":target])
@@ -321,19 +329,10 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         prefs.set(settings["haptics"] as? Bool ?? true, forKey:"haptics")
     }
     private func checkUpdates() async {
-        let url = URL(string: "https://api.github.com/repos/synxius/ledger-one-app/releases?per_page=30")!
-        var request = URLRequest(url: url, timeoutInterval: 12)
-        request.setValue("Ledger-One-iOS", forHTTPHeaderField: "User-Agent")
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
         var json = ""
         do {
-            let (bytes, response) = try await session.data(for: request)
-            if (response as? HTTPURLResponse)?.statusCode == 200, bytes.count <= 1048576,
-               let releases = try JSONSerialization.jsonObject(with: bytes) as? [[String:Any]] {
-                let tags = releases.compactMap { $0["tag_name"] as? String }
-                json = String(decoding: try JSONEncoder().encode(tags), as: UTF8.self)
-            }
+            let tags = try await ReleaseAlerts.tags()
+            json = String(decoding: try JSONEncoder().encode(tags), as: UTF8.self)
         } catch {}
         invoke("showUpdates(json)", ["json":json])
     }
@@ -349,10 +348,14 @@ final class PhoneLedger: NSObject, ObservableObject, WKScriptMessageHandler, WKN
             case "lockNow": expire()
             case "checkUpdates":
                 Task { await self.checkUpdates() }
+            case "releaseAlerts":
+                let enabled = body["enabled"] as? Bool ?? false
+                Task { await ReleaseAlerts.configure(enabled) }
             case "project":
                 let root = URL(string: "https://github.com/synxius/ledger-one-app")!
                 let target = body["page"] as? String
                 var url = target == "repo" ? root : root.appendingPathComponent("releases")
+                if target == "guide" { url = root.appendingPathComponent("blob/main/docs/guide.md") }
                 if target == "notes", let tag = body["tag"] as? String,
                    tag.range(of: #"^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$"#, options:.regularExpression) != nil {
                     url = url.appendingPathComponent("tag").appendingPathComponent(tag)

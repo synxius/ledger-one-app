@@ -4,6 +4,10 @@
 
 An offline personal finance tracker for India. Keep one INR ledger on your phone, see where your money goes, and review possible payments before they become records. No sign-in, server, tracking SDK or advertising.
 
+## [User guide](docs/guide.md)
+
+Start with [your first account](docs/guide.md#get-started), [choose email sources](docs/guide.md#choose-email-sources), [update investments](docs/guide.md#update-investments) or [turn on release alerts](docs/guide.md#updates). In the app, tap **More → User guide** to open the same guide.
+
 <p>
   <img src="docs/dashboard.png" width="24%" alt="Monthly spending and recent purchases">
   <img src="docs/review.png" width="24%" alt="Review, edit or ignore a payment suggestion">
@@ -13,7 +17,7 @@ An offline personal finance tracker for India. Keep one INR ledger on your phone
 
 *The screens above use fictional data. New installations start empty.*
 
-The current 0.1.3 source is a test build. Public releases may be older. This project has no Google Play approval or public Play listing at this stage. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
+The current 0.1.4 source is a test build. Public releases may be older. This project has no Google Play approval or public Play listing at this stage. Keep Play Protect on. If your device flags an app, stop and review the warning before proceeding. Restricted access is optional.
 
 ## Try the Android alpha
 
@@ -34,7 +38,9 @@ On Android, Back dismisses the current picker and then the form. Use Back again 
 
 **More → Check for updates** makes a manual request to GitHub for published releases, including alpha versions. If a newer Android release is available, **Download update** opens the APK in your browser. Open the download and choose **Update**. If Android requests an uninstall, stop and check that you have a backup and the correct signing key. The first alpha requires a one-time download from [Releases](https://github.com/synxius/ledger-one-app/releases).
 
-The direct Android APK declares Internet permission for this user-initiated version check. The check sends a fixed GitHub API request with no financial data, account details or message content. GitHub can see normal connection information such as your IP address. The ledger interface blocks network loading, works offline and makes no background update checks. Repository, release notes and APK links open outside the ledger. The Play build uses Google Play for updates and omits Internet permission.
+**More → Update alerts** is optional and off by default. When enabled, the direct Android APK and iOS project check the public GitHub feed periodically, aiming for every 12 hours when online. Android schedules connected jobs and looks for the expected uploaded APK. iOS announces project releases, including Android releases. Your OS may delay checks. Each new version is announced once. Downloads and installation remain manual.
+
+Checks use a fixed GitHub API request without financial data, account details, email filters or message content. GitHub can see normal connection information such as your IP address. Repository, documentation, release notes and APK links open outside the ledger. Google Play and F-Droid variants omit Internet and network state permissions and rely on their store clients.
 
 ## What you can track
 
@@ -78,7 +84,7 @@ Use **More → Reminders** to create independent schedules for transactions and 
 
 1. Under **More → Accounts**, add the last four digits to each bank account and card you want to match. Use a separate entry for each card.
 2. Open **More → Transaction detection**, keep **Always ask**, then turn on **New bank SMS** and/or **Email previews**. Grant the permissions Android offers. Allow notifications from Ledger One if you want to see review prompts.
-3. For email, make sure your supported mail app displays the amount and debit or credit text in its notifications. Optional **Bank & payment apps** can pick up eligible payment notifications separately.
+3. For email, select eligible apps, receiving addresses or senders under **Email filters**. Your mail app needs to show your selected details and a payment amount in each preview. Optional **Bank & payment apps** detects payment notifications separately.
 4. **Ready** means the source is enabled and permission has been granted. **Needs access** leads to Android settings. Some installations restrict SMS or notification access. Use sharing or paste if a source is unavailable.
 5. Run **Test Kotak** and **Test ICICI** for synthetic samples. Then wait for a genuine alert from your next normal transaction. Return to the detection screen to check **Last match** and **Review inbox**. A last match records when the device filter accepted a candidate. Duplicates can be suppressed. Verify the date, amount, account and category before saving.
 
@@ -104,7 +110,7 @@ sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 python3 android/build.py
 ```
 
-The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.3.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
+The script compiles, aligns, signs and verifies `build/Ledger-One-App-0.1.4.apk`. Its local preview key is for testing only. A locally signed APK and a release APK can have different signers. Back up before changing installations.
 
 ### F-Droid preparation
 

@@ -1,6 +1,6 @@
 # Ledger One App privacy notice
 
-This notice covers the 0.1.3 test builds maintained by the [Ledger One App project](https://github.com/synxius/ledger-one-app). The app is a personal ledger. It does not operate bank accounts, send payments, provide loans or execute trades.
+This notice covers the 0.1.4 test builds maintained by the [Ledger One App project](https://github.com/synxius/ledger-one-app). The app is a personal ledger. It does not operate bank accounts, send payments, provide loans or execute trades.
 
 ## Your records
 
@@ -12,6 +12,7 @@ You can use the ledger without granting message or notification access. You can 
 
 - **New bank SMS** allows Android to deliver incoming SMS to the app. This can include sensitive and unrelated messages. Local filters look for transaction wording and amounts. The app does not read your SMS history or send SMS.
 - **Bank and payment apps** and **Email previews** rely on Android notification access, which can expose sensitive notification contents. The app checks supported source apps and the text made available in notifications. It does not connect to your inbox or sign in to email.
+- **Email filters** can limit new previews by mail app, receiving address and sender address or exact notification title. Android checks the selected headers before queuing a possible payment. If you request **Choose from notifications**, the app shows inbox addresses and titles from visible supported email notifications on this phone. Only selections you save become part of your local settings. A title does not prove the sender’s identity. On iOS, set the sender and account in Shortcuts.
 - Detection can run in the background. Matching snippets of up to 1,600 characters are stored in an encrypted queue until processed on opening or resuming the app. The app retains the last matching time by source and parsed details such as amount, merchant, reference and account suffix. Rules can make mistakes. Suggestions are reviewed by default. Optional logging of recognized expenses is limited to supported SMS and payment notifications. Email preview suggestions still require review.
 - Turn off a source under **More → Transaction detection** and revoke the corresponding permission in Android settings. Previously queued or saved data may remain. Keep system security protections enabled.
 
@@ -21,7 +22,9 @@ The app matches the prices and balances you choose or paste on the device. It ne
 
 ## Connections and files
 
-The Play and F-Droid builds omit Internet permission. The direct Android APK and iOS test app contact GitHub when you tap **Check for updates**. That request carries no ledger records or message contents. GitHub receives ordinary network information, including your IP address. External links open in another app. Its privacy policy applies there.
+The Play and F-Droid builds omit Internet and network state permissions. The direct Android APK and iOS test app contact GitHub when you tap **Check for updates** or turn on **More → Update alerts**. Alerts are off by default. Enabling them allows periodic GitHub requests while the app is closed, normally about every 12 hours when connected. The direct APK checks network availability to schedule the work. The phone stores a last check time and version information to avoid repeated alerts. Turning off update alerts stops future scheduled checks.
+
+Checks send no ledger records, selected email addresses or message content. GitHub receives ordinary network information, including your IP address. External links such as **User guide** open in another app. Its privacy policy applies there. Restoring a backup or importing a workbook keeps local email filters and release alert preferences.
 
 Excel exports are readable files. Portable backups are encrypted using your password. File destinations are chosen by you. Storage providers can sync selected files outside your device. The project has no copy of your password or backup.
 
