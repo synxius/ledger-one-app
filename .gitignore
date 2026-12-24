@@ -3,6 +3,11 @@
 *.apk
 *.idsig
 *.aab
+*.ipa
+*.p8
+*.pfx
+*.cer
+*.key
 *.jks
 *.p12
 *.keystore
